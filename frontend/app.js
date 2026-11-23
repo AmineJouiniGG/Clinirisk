@@ -359,22 +359,33 @@ async function submitPatientAssessment(event) {
   btn.disabled = true;
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Inférence & Calcul SHAP...`;
 
-  const form = document.getElementById("form-patient");
-  const formData = new FormData(form);
+  const firstName = document.getElementById("input-first-name").value;
+  const lastName = document.getElementById("input-last-name").value;
+  const age = parseInt(document.getElementById("input-age").value) || 45;
+  const gender = document.getElementById("input-gender").value;
 
-  const clinicalData = {};
-  formData.forEach((value, key) => {
-    if (key !== "first_name" && key !== "last_name" && key !== "age" && key !== "gender") {
-      const num = parseFloat(value);
-      clinicalData[key] = isNaN(num) ? value : num;
+  // Extraire UNIQUEMENT les champs du conteneur actif de la pathologie
+  const activeContainer = document.getElementById(`fields-${currentSelectedDisease}`);
+  const inputs = activeContainer ? activeContainer.querySelectorAll("input, select") : [];
+
+  const clinicalData = {
+    age: age,
+    sex: gender === "M" ? 1 : 0,
+  };
+
+  inputs.forEach((input) => {
+    if (input.name) {
+      const val = input.value;
+      const num = parseFloat(val);
+      clinicalData[input.name] = (isNaN(num) || val.trim() === "") ? val : num;
     }
   });
 
   const payload = {
-    first_name: document.getElementById("input-first-name").value,
-    last_name: document.getElementById("input-last-name").value,
-    age: parseInt(document.getElementById("input-age").value),
-    gender: document.getElementById("input-gender").value,
+    first_name: firstName,
+    last_name: lastName,
+    age: age,
+    gender: gender,
     disease_type: currentSelectedDisease,
     clinical_data: clinicalData,
   };

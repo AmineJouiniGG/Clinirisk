@@ -25,15 +25,26 @@ from ml.data_quality_report import audit_dataframe
 router = APIRouter(prefix="/patients", tags=["Gestion & Triage des Patients"])
 
 
-def validate_clinical_inputs(disease_type: str, data: dict):
-    """Vérifie la cohérence physiologique des variables saisies via Pydantic."""
+def validate_clinical_inputs(disease_type: str, data: dict, age: int = 45, gender: str = "M") -> dict:
+    """Vérifie la cohérence physiologique des variables saisies via Pydantic et normalise le profil."""
+    data = dict(data)
+    data["age"] = age
+    data["sex"] = 1 if gender.upper() == "M" else 0
+
     try:
         if disease_type == "diabetes":
-            DiabetesInput(**data)
+            validated = DiabetesInput(**data)
+            return validated.model_dump()
         elif disease_type == "heart":
-            HeartInput(**data)
+            validated = HeartInput(**data)
+            return validated.model_dump()
         elif disease_type == "kidney":
-            KidneyInput(**data)
+            if "bu" not in data or data["bu"] is None:
+                data["bu"] = 50.0
+            validated = KidneyInput(**data)
+            return validated.model_dump()
+        else:
+            return data
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -52,8 +63,14 @@ def create_patient_and_assess_risk(
     Saisie d'un patient, calcul en temps réel du risque calibré,
     de l'IC 95 % (1000 tirages bootstrap) et des explications SHAP.
     """
-    # 1. Validation clinique stricte
-    validate_clinical_inputs(patient_in.disease_type, patient_in.clinical_data)
+    # 1. Validation clinique stricte et assainissement des biomarqueurs
+    sanitized_data = validate_clinical_inputs(
+        patient_in.disease_type,
+        patient_in.clinical_data,
+        patient_in.age,
+        patient_in.gender,
+    )
+    patient_in.clinical_data = sanitized_data
 
     # 2. Générer le code anonymisé INPDP (ex: PAT-9382)
     code_suffix = secrets.token_hex(2).upper()

@@ -15,7 +15,7 @@ class DiabetesInput(BaseModel):
     insulin: float = Field(default=80.0, ge=0.0, le=900.0, description="Insulinémie (µU/mL)")
     bmi: float = Field(..., ge=10.0, le=75.0, description="Indice de masse corporelle (kg/m²)")
     diabetes_pedigree: float = Field(default=0.45, ge=0.01, le=3.0, description="Score héréditaire")
-    age: int = Field(..., ge=1, le=120, description="Âge du patient")
+    age: int = Field(default=45, ge=1, le=120, description="Âge du patient")
 
     @field_validator("glucose")
     def validate_glucose(cls, v):
@@ -31,8 +31,8 @@ class DiabetesInput(BaseModel):
 
 
 class HeartInput(BaseModel):
-    age: int = Field(..., ge=18, le=120)
-    sex: int = Field(..., ge=0, le=1, description="1 = Homme, 0 = Femme")
+    age: int = Field(default=55, ge=18, le=120)
+    sex: int = Field(default=1, ge=0, le=1, description="1 = Homme, 0 = Femme")
     cp: int = Field(..., ge=0, le=3, description="Type douleur thoracique (0 à 3)")
     trestbps: float = Field(..., ge=60.0, le=260.0, description="Tension artérielle au repos")
     chol: float = Field(..., ge=80.0, le=600.0, description="Cholestérol sérique (mg/dL)")
@@ -47,11 +47,11 @@ class HeartInput(BaseModel):
 
 
 class KidneyInput(BaseModel):
-    age: int = Field(..., ge=1, le=120)
+    age: int = Field(default=50, ge=1, le=120)
     bp: float = Field(..., ge=40.0, le=220.0, description="Pression artérielle")
     sg: float = Field(default=1.015, ge=1.000, le=1.035, description="Densité urinaire")
     bgr: float = Field(..., ge=40.0, le=550.0, description="Glycémie aléatoire (mg/dL)")
-    bu: float = Field(..., ge=5.0, le=250.0, description="Urée sanguine (mg/dL)")
+    bu: float = Field(default=50.0, ge=5.0, le=250.0, description="Urée sanguine (mg/dL)")
     sc: float = Field(..., ge=0.1, le=25.0, description="Créatinine sérique (mg/dL)")
     hemo: float = Field(..., ge=3.0, le=22.0, description="Hémoglobine (g/dL)")
     rbc: str = Field(default="normal", description="'normal' ou 'abnormal'")
