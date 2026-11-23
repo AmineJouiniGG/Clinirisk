@@ -1,0 +1,112 @@
+{
+  "diabetes": {
+    "metrics": {
+      "roc_auc": 0.6504,
+      "brier_score_uncalibrated": 0.1703,
+      "brier_score_calibrated": 0.1734,
+      "optimal_threshold": 0.57,
+      "target_recall": 0.9,
+      "achieved_recall": 0.9068,
+      "achieved_specificity": 0.1389,
+      "confusion_matrix": [
+        [
+          5,
+          31
+        ],
+        [
+          11,
+          107
+        ]
+      ],
+      "test_sample_size": 154
+    },
+    "optimal_threshold": 0.5703399009207804,
+    "numeric_features": [
+      "pregnancies",
+      "glucose",
+      "blood_pressure",
+      "skin_thickness",
+      "insulin",
+      "bmi",
+      "diabetes_pedigree",
+      "age"
+    ],
+    "categorical_features": []
+  },
+  "heart": {
+    "metrics": {
+      "roc_auc": 0.7145,
+      "brier_score_uncalibrated": 0.1593,
+      "brier_score_calibrated": 0.1557,
+      "optimal_threshold": 0.159,
+      "target_recall": 0.9,
+      "achieved_recall": 0.9231,
+      "achieved_specificity": 0.4889,
+      "confusion_matrix": [
+        [
+          22,
+          23
+        ],
+        [
+          1,
+          12
+        ]
+      ],
+      "test_sample_size": 58
+    },
+    "optimal_threshold": 0.15867028142926218,
+    "numeric_features": [
+      "age",
+      "sex",
+      "cp",
+      "trestbps",
+      "chol",
+      "fbs",
+      "restecg",
+      "thalach",
+      "exang",
+      "oldpeak",
+      "slope",
+      "ca",
+      "thal"
+    ],
+    "categorical_features": []
+  },
+  "kidney": {
+    "metrics": {
+      "roc_auc": 0.8252,
+      "brier_score_uncalibrated": 0.1274,
+      "brier_score_calibrated": 0.126,
+      "optimal_threshold": 0.109,
+      "target_recall": 0.92,
+      "achieved_recall": 0.9375,
+      "achieved_specificity": 0.5469,
+      "confusion_matrix": [
+        [
+          35,
+          29
+        ],
+        [
+          1,
+          15
+        ]
+      ],
+      "test_sample_size": 80
+    },
+    "optimal_threshold": 0.10908872135231817,
+    "numeric_features": [
+      "age",
+      "bp",
+      "sg",
+      "bgr",
+      "bu",
+      "sc",
+      "hemo"
+    ],
+    "categorical_features": [
+      "rbc",
+      "htn",
+      "appet"
+    ]
+  }
+}

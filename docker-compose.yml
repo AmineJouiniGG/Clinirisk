@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # Base de données PostgreSQL pour la production
+  postgres:
+    image: postgres:15-alpine
+    container_name: clinirisk-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-clinirisk_db}
+      POSTGRES_USER: ${POSTGRES_USER:-clinirisk_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CliniriskSecureDb2026!}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinirisk_admin -d clinirisk_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API FastAPI avec inférence ML en mémoire
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    container_name: clinirisk-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://clinirisk_admin:CliniriskSecureDb2026!@postgres:5432/clinirisk_db
+      SECRET_KEY: ${SECRET_KEY:-clinirisk-super-secret-key-medical-prototype-2026}
+      ACCESS_TOKEN_EXPIRE_MINUTES: 120
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ml/artifacts:/app/ml/artifacts
+
+  # Serveur Web Nginx pour le Frontend SPA
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: clinirisk-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  postgres_data:

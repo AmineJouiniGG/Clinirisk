@@ -1,0 +1,42 @@
+# Multi-stage Dockerfile pour le Backend Clinirisk (FastAPI)
+# Étape 1 : Build & Dépendances
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir --user -r requirements.txt
+
+# Étape 2 : Image d'Exécution Finale Durcie
+FROM python:3.11-slim AS runner
+
+WORKDIR /app
+
+# Création d'un utilisateur non-privilégié pour la sécurité
+RUN groupadd -g 1001 appgroup && \
+    useradd -u 1001 -g appgroup -s /bin/bash -m appuser
+
+# Copier les packages Python installés depuis le builder
+COPY --from=builder /root/.local /home/appuser/.local
+ENV PATH=/home/appuser/.local/bin:$PATH
+
+# Copier le code source de l'application
+COPY backend/app /app/backend/app
+COPY ml /app/ml
+COPY frontend /app/frontend
+
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8000/health || exit 1
+
+CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
