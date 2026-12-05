@@ -24,7 +24,10 @@ except ImportError:
 
 from ml.explain import explain_patient_prediction, FEATURE_LABELS, POPULATION_REFERENCES
 
-ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
+ROOT_DIR = Path(__file__).resolve().parents[3]
+ARTIFACTS_DIR = ROOT_DIR / "ml" / "artifacts"
+if not ARTIFACTS_DIR.exists():
+    ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
 
 
 class MLInferenceEngine:

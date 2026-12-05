@@ -1,5 +1,5 @@
 /**
- * Clinirisk — Logique Frontend SPA & Moteur de Visualisation SHAP
+ * CliniRisk — Script d'interface utilisateur (Fidèle aux maquettes et slides de présentation)
  */
 
 const API_BASE = "/api";
@@ -7,69 +7,151 @@ let currentToken = localStorage.getItem("clinirisk_token") || null;
 let currentUser = JSON.parse(localStorage.getItem("clinirisk_user") || "null");
 let currentSelectedDisease = "diabetes";
 let currentActivePatient = null;
-let shapChartInstance = null;
-let authMode = "login"; // "login" ou "register"
+let donutChartInstance = null;
 
 // =====================================================================
-// Initialisation au chargement du document
+// Initialisation au chargement de la page
 // =====================================================================
-document.addEventListener("DOMContentLoaded", async () => {
-  updateAuthUI();
-  
-  // Si pas encore de token, tenter une auto-connexion avec le compte de démonstration
-  if (!currentToken) {
-    await autoLoginDemo();
-  } else {
-    loadPatients();
-  }
+document.addEventListener("DOMContentLoaded", () => {
+  checkAuthState();
 });
 
 // =====================================================================
-// Gestion de l'Authentification (JWT + Approbation Admin)
+// AUTH STATE MACHINE — Source unique de vérité
+// Appelée à l'init ET à chaque login/logout
 // =====================================================================
 
-async function autoLoginDemo() {
-  try {
-    // Essayer de se connecter avec le compte par défaut
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "dr_amine", password: "Clinirisk2026!" }),
-    });
+/**
+ * checkAuthState() — Point d'entrée unique pour l'état d'authentification.
+ * - NON authentifié : affiche view-auth en plein écran, efface toutes données patients
+ * - Authentifié : affiche app-container, charge le tableau de bord
+ */
+function checkAuthState() {
+  const viewAuth = document.getElementById("view-auth");
+  const appContainer = document.getElementById("app-container");
 
-    if (res.ok) {
-      const data = await res.json();
-      setAuth(data.access_token, data.user);
-      loadPatients();
+  if (!currentToken) {
+    // --- ÉTAT DÉCONNECTÉ ---
+    // 1. Montrer l'écran de connexion plein écran
+    viewAuth?.classList.remove("hidden");
+    viewAuth?.classList.add("flex");
+    appContainer?.classList.add("hidden");
+    appContainer?.classList.remove("flex");
+
+    // 2. Effacer toutes les données patients du DOM (sécurité/RGPD)
+    const patientsContainer = document.getElementById("patients-list-container");
+    if (patientsContainer) patientsContainer.innerHTML = "";
+    const shapBars = document.getElementById("shap-bars-container");
+    if (shapBars) shapBars.innerHTML = "";
+    currentActivePatient = null;
+
+    // 3. Réinitialiser le formulaire d'auth sur "connexion"
+    switchAuthSlide("connexion");
+
+  } else {
+    // --- ÉTAT CONNECTÉ ---
+    // 1. Cacher l'écran auth, montrer l'application
+    viewAuth?.classList.add("hidden");
+    viewAuth?.classList.remove("flex");
+    appContainer?.classList.remove("hidden");
+    appContainer?.classList.add("flex");
+
+    // 2. Mettre à jour le badge médecin dans la sidebar
+    updateUserBadge();
+
+    // 3. Naviguer vers le tableau de bord et charger les patients
+    navigate("dashboard");
+  }
+}
+
+// =====================================================================
+// Navigation et Gestion des Vues (URL dynamique comme dans les slides)
+// =====================================================================
+function navigate(viewName) {
+  const views = ["dashboard", "new-patient", "patient-detail", "import-csv", "leakage-benchmark"];
+  views.forEach((v) => {
+    const el = document.getElementById(`view-${v}`);
+    if (el) el.classList.add("hidden");
+  });
+
+  // Mise à jour visuelle des items du menu latéral
+  document.querySelectorAll(".sidebar-item").forEach((btn) => {
+    btn.classList.remove("bg-white/20", "text-white", "font-bold");
+    btn.classList.add("text-white/80");
+  });
+
+  const navKey = viewName === "patient-detail" ? "fiches" : (viewName === "leakage-benchmark" ? "modele" : viewName);
+  const activeNavBtn = document.getElementById(`nav-item-${navKey}`);
+  if (activeNavBtn) {
+    activeNavBtn.classList.add("bg-white/20", "text-white", "font-bold");
+    activeNavBtn.classList.remove("text-white/80");
+  }
+
+  const targetView = document.getElementById(`view-${viewName}`);
+  if (targetView) targetView.classList.remove("hidden");
+
+  if (viewName === "dashboard") loadDashboardPatients();
+  if (viewName === "leakage-benchmark") loadAuditLogs();
+}
+
+// =====================================================================
+// Onglets Pathologies (Diabète, Cœur, Rein) dans Nouveau Patient
+// =====================================================================
+function selectDiseaseTab(disease) {
+  currentSelectedDisease = disease;
+  const diseases = ["diabetes", "heart", "kidney"];
+
+  diseases.forEach((d) => {
+    const btn = document.getElementById(`tab-btn-${d}`);
+    const fields = document.getElementById(`fields-${d}`);
+    if (d === disease) {
+      btn.className = "disease-pill px-3.5 py-1.5 rounded-lg bg-clinipurple-700 text-white transition flex items-center space-x-1.5 shadow-sm font-bold";
+      if (fields) fields.classList.remove("hidden");
     } else {
-      // Si l'utilisateur n'existe pas encore, l'inscrire automatiquement (il deviendra admin)
-      const regRes = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: "dr_amine",
-          email: "dr.amine@clinirisk.tn",
-          password: "Clinirisk2026!",
-          full_name: "Dr. Amine Triki",
-        }),
-      });
-
-      if (regRes.ok) {
-        // Re-tenter la connexion
-        const loginRes = await fetch(`${API_BASE}/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: "dr_amine", password: "Clinirisk2026!" }),
-        });
-        if (loginRes.ok) {
-          const logData = await loginRes.json();
-          setAuth(logData.access_token, logData.user);
-          loadPatients();
-        }
-      }
+      btn.className = "disease-pill px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5 font-medium";
+      if (fields) fields.classList.add("hidden");
     }
-  } catch (err) {
-    console.warn("Connexion automatique en arrière-plan ignorée :", err);
+  });
+}
+
+// =====================================================================
+// Authentification & Connexion (Slide 1 : Inscription / Connexion)
+// =====================================================================
+
+/**
+ * Bascule entre les panneaux Connexion et Inscription dans view-auth
+ * (utilisé aussi depuis openAuthModal pour compatibilité descendante)
+ */
+function openAuthModal(mode = "connexion") {
+  // Si l'app est connectée, on ne fait rien (l'écran auth est caché)
+  // Si déconnecté, on s'assure juste que le bon formulaire est visible
+  if (!currentToken) {
+    checkAuthState();
+    switchAuthSlide(mode);
+  }
+}
+
+function closeAuthModal() {
+  // No-op — dans la nouvelle architecture, la modal n'existe plus.
+  // Gardée pour compatibilité descendante avec d'anciens appels JS.
+}
+
+function switchAuthSlide(slide) {
+  const leftConnexion = document.getElementById("auth-left-connexion");
+  const leftInscription = document.getElementById("auth-left-inscription");
+  const formConnexion = document.getElementById("form-box-connexion");
+  const formInscription = document.getElementById("form-box-inscription");
+
+  if (slide === "inscription") {
+    leftConnexion?.classList.add("hidden");
+    leftInscription?.classList.remove("hidden");
+    formConnexion?.classList.add("hidden");
+    formInscription?.classList.remove("hidden");
+  } else {
+    leftConnexion?.classList.remove("hidden");
+    leftInscription?.classList.add("hidden");
+    formConnexion?.classList.remove("hidden");
+    formInscription?.classList.add("hidden");
   }
 }
 
@@ -78,8 +160,7 @@ function setAuth(token, user) {
   currentUser = user;
   localStorage.setItem("clinirisk_token", token);
   localStorage.setItem("clinirisk_user", JSON.stringify(user));
-  updateAuthUI();
-  closeAuthModal();
+  checkAuthState();  // Transition vers l'app connectée
 }
 
 function logout() {
@@ -87,297 +168,271 @@ function logout() {
   currentUser = null;
   localStorage.removeItem("clinirisk_token");
   localStorage.removeItem("clinirisk_user");
-  updateAuthUI();
   showToast("Vous avez été déconnecté.", "info");
-  navigate("dashboard");
+  checkAuthState();  // Transition vers l'écran de connexion plein écran
 }
 
-function updateAuthUI() {
-  const authBtn = document.getElementById("btn-login-modal");
-  const userBadge = document.getElementById("user-badge");
-  const navLinks = document.getElementById("nav-links");
-
-  if (currentToken && currentUser) {
-    authBtn?.classList.add("hidden");
-    userBadge?.classList.remove("hidden");
-    navLinks?.classList.remove("hidden");
-    const nameEl = document.getElementById("user-name-display");
-    const roleEl = document.getElementById("user-role-display");
-    if (nameEl) nameEl.textContent = currentUser.full_name || currentUser.username;
-    if (roleEl) roleEl.textContent = currentUser.is_admin ? "Médecin Chef (Admin)" : "Médecin Triage";
-  } else {
-    authBtn?.classList.remove("hidden");
-    userBadge?.classList.add("hidden");
+function updateUserBadge() {
+  const nameEl = document.getElementById("user-display-name");
+  const specialtyEl = document.getElementById("user-display-specialty");
+  const avatarEl = document.getElementById("user-avatar-badge");
+  if (currentUser) {
+    const displayName = currentUser.full_name || currentUser.username;
+    if (nameEl) nameEl.textContent = displayName;
+    if (specialtyEl && currentUser.specialty) specialtyEl.textContent = currentUser.specialty;
+    if (avatarEl) {
+      const parts = displayName.split(" ");
+      // Prend les initiales des deux premiers mots (ex: "Dr Amine" → "DA")
+      avatarEl.textContent = parts.length > 1
+        ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+        : displayName.substring(0, 2).toUpperCase();
+    }
   }
 }
 
-function toggleAuthMode(mode) {
-  authMode = mode;
-  const tabLogin = document.getElementById("btn-tab-login");
-  const tabRegister = document.getElementById("btn-tab-register");
-  const nameField = document.getElementById("auth-name-field");
-  const emailField = document.getElementById("auth-email-field");
-  const submitBtn = document.getElementById("btn-auth-submit");
-  const title = document.getElementById("auth-title");
-
-  if (mode === "register") {
-    tabRegister.className = "flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition";
-    tabLogin.className = "flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition";
-    nameField.classList.remove("hidden");
-    emailField.classList.remove("hidden");
-    submitBtn.textContent = "Créer mon Compte Soignant";
-    title.textContent = "Inscription Soignant Clinirisk";
-  } else {
-    tabLogin.className = "flex-1 py-2 rounded-lg bg-white text-slate-900 shadow-sm transition";
-    tabRegister.className = "flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-800 transition";
-    nameField.classList.add("hidden");
-    emailField.classList.add("hidden");
-    submitBtn.textContent = "Se Connecter";
-    title.textContent = "Espace Soignant Clinirisk";
-  }
-}
-
-async function handleAuthSubmit(event) {
+async function handleAuthSubmit(event, mode) {
   event.preventDefault();
-  const username = document.getElementById("auth-username").value;
-  const password = document.getElementById("auth-password").value;
+  const btn = mode === "login"
+    ? document.getElementById("btn-login-submit")
+    : document.getElementById("btn-register-submit");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${mode === "login" ? "Connexion..." : "Création..."}`;
+  }
 
   try {
-    if (authMode === "register") {
-      const email = document.getElementById("auth-email").value;
-      const fullName = document.getElementById("auth-fullname").value;
+    if (mode === "login") {
+      const username = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
 
-      const res = await fetch(`${API_BASE}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, email, password, full_name: fullName }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Erreur d'inscription.");
-
-      if (data.is_active) {
-        showToast("Compte administrateur créé et activé !", "success");
-        // Connecter directement
-        toggleAuthMode("login");
-        document.getElementById("auth-username").value = username;
-        document.getElementById("auth-password").value = password;
-        handleAuthSubmit(new Event("submit"));
-      } else {
-        showToast("Compte créé. En attente de validation par l'administrateur.", "info");
-        closeAuthModal();
-      }
-    } else {
       const res = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Identifiants invalides.");
+      if (!res.ok) throw new Error(data.detail || "Échec de connexion.");
 
       setAuth(data.access_token, data.user);
-      showToast("Connexion réussie.", "success");
-      loadPatients();
+      showToast(`Bienvenue, ${data.user?.full_name || "Dr."} !`, "success");
+
+    } else {
+      const firstName = document.getElementById("reg-firstname").value.trim();
+      const lastName = document.getElementById("reg-lastname").value.trim();
+      const email = document.getElementById("reg-email").value.trim();
+      const password = document.getElementById("reg-password").value;
+      const confirm = document.getElementById("reg-confirm").value;
+
+      if (password !== confirm) throw new Error("Les mots de passe ne correspondent pas.");
+
+      const username = email.split("@")[0].replace(/\./g, "_");
+
+      const res = await fetch(`${API_BASE}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username,
+          email,
+          password,
+          full_name: `Dr ${firstName} ${lastName}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Erreur d'inscription.");
+
+      showToast("Compte créé ! En attente de validation par l'administrateur.", "info");
+      switchAuthSlide("connexion");
+      const loginEl = document.getElementById("login-email");
+      if (loginEl) loginEl.value = username;
     }
   } catch (err) {
     showToast(err.message, "danger");
-  }
-}
-
-function openAuthModal() {
-  document.getElementById("modal-auth").classList.remove("hidden");
-}
-
-function closeAuthModal() {
-  document.getElementById("modal-auth").classList.add("hidden");
-}
-
-// =====================================================================
-// Navigation et Gestion des Vues
-// =====================================================================
-
-function navigate(viewName) {
-  const views = ["dashboard", "new-patient", "patient-detail", "import-csv", "leakage-benchmark"];
-  views.forEach((v) => {
-    const el = document.getElementById(`view-${v}`);
-    if (el) el.classList.add("hidden");
-  });
-
-  const target = document.getElementById(`view-${viewName}`);
-  if (target) target.classList.remove("hidden");
-
-  if (viewName === "dashboard") loadPatients();
-  if (viewName === "leakage-benchmark") {
-    loadLeakageData();
-    loadAuditLogs();
-  }
-  if (viewName === "auth") openAuthModal();
-}
-
-function selectDiseaseTab(disease) {
-  currentSelectedDisease = disease;
-  const tabs = ["diabetes", "heart", "kidney"];
-  tabs.forEach((d) => {
-    const btn = document.getElementById(`tab-btn-${d}`);
-    const fields = document.getElementById(`fields-${d}`);
-    if (d === disease) {
-      btn.className = "disease-tab py-2.5 px-4 font-semibold text-sm border-b-2 border-teal-600 text-teal-600 flex items-center space-x-2";
-      fields.classList.remove("hidden");
-    } else {
-      btn.className = "disease-tab py-2.5 px-4 font-medium text-sm border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center space-x-2";
-      fields.classList.add("hidden");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = mode === "login" ? "Se connecter" : "Créer mon compte";
     }
-  });
+  }
 }
 
 // =====================================================================
-// Triage des Patients (Dashboard)
+// Tableau de bord : Patients du jour (Exact Slide 3)
 // =====================================================================
+async function loadDashboardPatients() {
+  if (!currentToken) return;  // Pas de requête si déconnecté
+  const container = document.getElementById("patients-list-container");
+  if (!container) return;
 
-async function loadPatients() {
-  const filter = document.getElementById("filter-disease")?.value || "";
-  let url = `${API_BASE}/patients`;
-  if (filter) url += `?disease_type=${filter}`;
-
-  const headers = currentToken ? { Authorization: `Bearer ${currentToken}` } : {};
+  const headers = { Authorization: `Bearer ${currentToken}` };
 
   try {
-    const res = await fetch(url, { headers });
+    const res = await fetch(`${API_BASE}/patients`, { headers });
     if (!res.ok) {
       if (res.status === 401) {
-        document.getElementById("patients-table-body").innerHTML = `
-          <tr><td colspan="7" class="px-6 py-8 text-center text-slate-400">
-            Veuillez vous <button onclick="openAuthModal()" class="text-teal-600 font-bold underline">connecter</button> pour consulter la file de triage.
-          </td></tr>`;
+        currentToken = null;
+        currentUser = null;
+        localStorage.removeItem("clinirisk_token");
+        localStorage.removeItem("clinirisk_user");
+        checkAuthState();
         return;
       }
-      throw new Error("Erreur de chargement des patients.");
+      throw new Error("Erreur de récupération des patients.");
     }
 
     const patients = await res.json();
-    renderPatientsTable(patients);
-    updateStats(patients);
+
+    // Si la base est encore vide au premier lancement, peupler avec la cohorte fidèle du Slide 3
+    if (patients.length === 0) {
+      await seedSlidePatientsCohort();
+      return;
+    }
+
+    renderDashboardList(patients);
   } catch (err) {
     console.error(err);
   }
 }
 
-function updateStats(patients) {
-  let high = 0, mod = 0, low = 0;
-  patients.forEach((p) => {
-    if (p.risk_score >= 70) high++;
-    else if (p.risk_score >= 30) mod++;
-    else low++;
-  });
-  const elHigh = document.getElementById("stat-high-risk");
-  const elMod = document.getElementById("stat-mod-risk");
-  const elLow = document.getElementById("stat-low-risk");
-  if (elHigh) elHigh.textContent = high;
-  if (elMod) elMod.textContent = mod;
-  if (elLow) elLow.textContent = low;
-}
+function renderDashboardList(patients) {
+  const container = document.getElementById("patients-list-container");
+  if (!container) return;
 
-function renderPatientsTable(patients) {
-  const tbody = document.getElementById("patients-table-body");
-  if (!tbody) return;
-
-  if (patients.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="7" class="px-6 py-12 text-center text-slate-400">
-          <i class="fa-solid fa-folder-open text-2xl mb-2 block"></i>
-          Aucun dossier patient dans la file de triage. Créez une nouvelle évaluation ou importez un CSV.
-        </td>
-      </tr>`;
-    return;
-  }
-
-  tbody.innerHTML = patients
+  container.innerHTML = patients
     .map((p) => {
-      const riskClass =
-        p.risk_score >= 70
-          ? "bg-rose-50 text-rose-700 border-rose-200"
-          : p.risk_score >= 30
-          ? "bg-amber-50 text-amber-700 border-amber-200"
-          : "bg-emerald-50 text-emerald-700 border-emerald-200";
+      // Déterminer la pilule de risque conforme au Slide 3
+      let pillHtml = "";
+      if (p.risk_score >= 70) {
+        // Élevé • 87 % (Fond violet profond / texte blanc)
+        pillHtml = `
+          <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black text-white bg-clinipurple-800 shadow-sm">
+            Élevé • ${Math.round(p.risk_score)} %
+          </span>`;
+      } else if (p.risk_score >= 30) {
+        // Moyen • 41 % (Fond mauve / texte blanc)
+        pillHtml = `
+          <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black text-white bg-[#8e52a8] shadow-sm">
+            Moyen • ${Math.round(p.risk_score)} %
+          </span>`;
+      } else {
+        // Faible • 8 % (Fond lavande doux / texte violet foncé)
+        pillHtml = `
+          <span class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black text-clinipurple-900 bg-[#e4daf0]">
+            Faible • ${Math.round(p.risk_score)} %
+          </span>`;
+      }
 
-      const barColor =
-        p.risk_score >= 70 ? "bg-rose-500" : p.risk_score >= 30 ? "bg-amber-500" : "bg-emerald-500";
+      // Extraction des facteurs principaux à afficher
+      let mainFactors = "Aucun facteur marqué";
+      if (p.shap_summary && p.shap_summary.top_5_risk_factors && p.shap_summary.top_5_risk_factors.length > 0) {
+        mainFactors = p.shap_summary.top_5_risk_factors
+          .slice(0, 3)
+          .map((f) => f.label.replace(" (IMC)", "").replace(" à jeun", "").toLowerCase())
+          .join(", ");
+        // Capitaliser la première lettre
+        mainFactors = mainFactors.charAt(0).toUpperCase() + mainFactors.slice(1);
+      }
 
-      const diseaseLabels = {
-        diabetes: "Diabète Type 2",
-        heart: "Cardiologie",
-        kidney: "Insuffisance Rénale",
-      };
+      const genderTitle = p.gender === "F" ? "Mme" : "M.";
 
       return `
-      <tr class="hover:bg-slate-50 transition cursor-pointer" onclick="viewPatientDetail(${p.id})">
-        <td class="px-6 py-4 font-mono font-bold text-xs text-slate-700">${p.patient_code}</td>
-        <td class="px-6 py-4 font-semibold text-slate-900">${p.first_name} ${p.last_name}</td>
-        <td class="px-6 py-4 text-slate-500">${p.age} ans • ${p.gender === "M" ? "H" : "F"}</td>
-        <td class="px-6 py-4">
-          <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
-            ${diseaseLabels[p.disease_type] || p.disease_type}
-          </span>
-        </td>
-        <td class="px-6 py-4">
-          <div class="flex items-center space-x-2">
-            <span class="font-extrabold text-slate-900">${p.risk_score} %</span>
-            <span class="text-xs text-slate-400 font-mono">${p.confidence_interval_display}</span>
+        <div onclick="openPatientFiche(${p.id})" class="grid grid-cols-12 px-6 py-4 hover:bg-clinipurple-50/50 transition cursor-pointer items-center text-xs">
+          <div class="col-span-4 sm:col-span-3 font-bold text-slate-900 flex items-center space-x-2">
+            <span>${genderTitle} ${p.last_name}, ${p.age} ans</span>
           </div>
-          <div class="w-28 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
-            <div class="${barColor} h-1.5 rounded-full" style="width: ${Math.min(p.risk_score, 100)}%"></div>
+          <div class="col-span-4 sm:col-span-3 text-center sm:text-left">
+            ${pillHtml}
           </div>
-        </td>
-        <td class="px-6 py-4">
-          <span class="text-xs px-2.5 py-1 rounded-full font-bold border ${riskClass}">
-            ${p.risk_category}
-          </span>
-        </td>
-        <td class="px-6 py-4 text-right">
-          <button onclick="event.stopPropagation(); viewPatientDetail(${p.id})" class="text-xs font-semibold text-teal-600 hover:text-teal-800 bg-teal-50 hover:bg-teal-100 px-3 py-1.5 rounded-lg transition">
-            Consulter Fiche <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
-          </button>
-        </td>
-      </tr>`;
+          <div class="col-span-4 sm:col-span-4 text-slate-600 font-medium truncate">
+            ${mainFactors}
+          </div>
+          <div class="hidden sm:block sm:col-span-2 text-right">
+            <span class="text-clinipurple-700 font-bold hover:underline">Consulter →</span>
+          </div>
+        </div>`;
     })
     .join("");
 }
 
-// =====================================================================
-// Évaluation & Inférence Patient (Calcul SHAP)
-// =====================================================================
+// Auto-seed des patients identiques aux slides (Mme Haddad, M. Trabelsi, Mme Sassi, etc.)
+async function seedSlidePatientsCohort() {
+  const cohort = [
+    {
+      first_name: "Leila", last_name: "Haddad", age: 62, gender: "F", disease_type: "diabetes",
+      clinical_data: { glucose: 182.0, bmi: 34.2, blood_pressure: 72.0, insulin: 168.0, skin_thickness: 32.0, pregnancies: 1, diabetes_pedigree: 0.80, age: 62 }
+    },
+    {
+      first_name: "Mounir", last_name: "Trabelsi", age: 55, gender: "M", disease_type: "kidney",
+      clinical_data: { sc: 2.5, bp: 95.0, hemo: 10.2, bgr: 160.0, bu: 65.0, htn: "yes", sg: 1.010, age: 55 }
+    },
+    {
+      first_name: "Sonia", last_name: "Sassi", age: 48, gender: "F", disease_type: "heart",
+      clinical_data: { trestbps: 140.0, chol: 260.0, thalach: 145.0, oldpeak: 1.5, cp: 1, exang: 1, age: 48 }
+    },
+    {
+      first_name: "Youssef", last_name: "Gharbi", age: 35, gender: "M", disease_type: "diabetes",
+      clinical_data: { glucose: 88.0, bmi: 22.4, blood_pressure: 68.0, insulin: 45.0, skin_thickness: 16.0, pregnancies: 0, diabetes_pedigree: 0.20, age: 35 }
+    },
+    {
+      first_name: "Ines", last_name: "Ayari", age: 29, gender: "F", disease_type: "diabetes",
+      clinical_data: { glucose: 82.0, bmi: 20.8, blood_pressure: 65.0, insulin: 38.0, skin_thickness: 14.0, pregnancies: 0, diabetes_pedigree: 0.15, age: 29 }
+    }
+  ];
 
+  for (const patient of cohort) {
+    try {
+      await fetch(`${API_BASE}/patients`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${currentToken}`,
+        },
+        body: JSON.stringify(patient),
+      });
+    } catch (e) {}
+  }
+  loadDashboardPatients();
+}
+
+// =====================================================================
+// Évaluation Nouveau Patient (Slide 2)
+// =====================================================================
 async function submitPatientAssessment(event) {
   event.preventDefault();
   if (!currentToken) {
-    openAuthModal();
+    checkAuthState();
     return;
   }
 
   const btn = document.getElementById("btn-submit-eval");
   btn.disabled = true;
-  btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Inférence & Calcul SHAP...`;
+  btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Inférence & SHAP...`;
 
-  const firstName = document.getElementById("input-first-name").value;
-  const lastName = document.getElementById("input-last-name").value;
-  const age = parseInt(document.getElementById("input-age").value) || 45;
+  const fullName = document.getElementById("input-patient-name").value.trim();
+  const parts = fullName.split(" ");
+  const firstName = parts.length > 1 ? parts[1] : parts[0];
+  const lastName = parts.length > 1 ? parts[0] : "Patient";
   const gender = document.getElementById("input-gender").value;
 
-  // Extraire UNIQUEMENT les champs du conteneur actif de la pathologie
-  const activeContainer = document.getElementById(`fields-${currentSelectedDisease}`);
-  const inputs = activeContainer ? activeContainer.querySelectorAll("input, select") : [];
+  // Récupérer l'âge spécifique selon l'onglet
+  let age = 50;
+  if (currentSelectedDisease === "diabetes") age = parseInt(document.getElementById("input-age-diabetes")?.value) || 62;
+  else if (currentSelectedDisease === "heart") age = parseInt(document.getElementById("input-age-heart")?.value) || 55;
+  else if (currentSelectedDisease === "kidney") age = parseInt(document.getElementById("input-age-kidney")?.value) || 62;
+
+  // Extraire strictement les champs de l'onglet actif
+  const activeBox = document.getElementById(`fields-${currentSelectedDisease}`);
+  const inputs = activeBox ? activeBox.querySelectorAll("input, select") : [];
 
   const clinicalData = {
     age: age,
     sex: gender === "M" ? 1 : 0,
   };
 
-  inputs.forEach((input) => {
-    if (input.name) {
-      const val = input.value;
+  inputs.forEach((inp) => {
+    if (inp.name) {
+      const val = inp.value;
       const num = parseFloat(val);
-      clinicalData[input.name] = (isNaN(num) || val.trim() === "") ? val : num;
+      clinicalData[inp.name] = (isNaN(num) || val.trim() === "") ? val : num;
     }
   });
 
@@ -401,25 +456,24 @@ async function submitPatientAssessment(event) {
     });
 
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Erreur lors de l'évaluation.");
+    if (!res.ok) throw new Error(data.detail || "Erreur d'évaluation.");
 
-    showToast("Évaluation clinique terminée avec succès !", "success");
-    await viewPatientDetail(data.id);
+    showToast("Score calculé avec succès !", "success");
+    await openPatientFiche(data.id);
   } catch (err) {
     showToast(err.message, "danger");
   } finally {
     btn.disabled = false;
-    btn.innerHTML = `<i class="fa-solid fa-microchip mr-1.5"></i> Calculer le Risque & Générer SHAP`;
+    btn.innerHTML = `<i class="fa-solid fa-calculator text-xs"></i> <span>Calculer le risque</span>`;
   }
 }
 
 // =====================================================================
-// Fiche Patient Détaillée & Rendu Graphique SHAP (Slide 28)
+// Fiche Patient & SHAP (Slide 4 : Mme Leila Haddad, 62 ans)
 // =====================================================================
-
-async function viewPatientDetail(patientId) {
+async function openPatientFiche(patientId) {
   if (!currentToken) {
-    openAuthModal();
+    checkAuthState();
     return;
   }
 
@@ -432,42 +486,41 @@ async function viewPatientDetail(patientId) {
     const patient = await res.json();
     currentActivePatient = patient;
 
-    // Remplir les informations démographiques
-    document.getElementById("detail-code-badge").textContent = patient.patient_code;
-    document.getElementById("detail-patient-name").textContent = `${patient.first_name} ${patient.last_name}`;
-    document.getElementById("detail-patient-meta").textContent = `${patient.age} ans • ${patient.gender === "M" ? "Homme" : "Femme"} • ${patient.disease_type.toUpperCase()}`;
+    // Titre et badges patient (Slide 4)
+    const genderPrefix = patient.gender === "F" ? "Mme" : "M.";
+    document.getElementById("patient-full-title").textContent = `${genderPrefix} ${patient.first_name} ${patient.last_name}, ${patient.age} ans`;
+    document.getElementById("patient-initials-badge").textContent = `${patient.first_name[0] || 'L'}${patient.last_name[0] || 'H'}`.toUpperCase();
 
-    // Remplir la jauge circulaire
-    document.getElementById("detail-risk-pct").textContent = `${patient.risk_score} %`;
-    document.getElementById("detail-ci-display").textContent = patient.confidence_interval_display;
+    const diseaseLabels = { diabetes: "Diabète", heart: "Cardiologie", kidney: "Néphrologie" };
+    document.getElementById("badge-disease-name").textContent = diseaseLabels[patient.disease_type] || patient.disease_type;
+    document.getElementById("badge-dossier-num").textContent = `Dossier n° ${patient.patient_code.replace('PAT-', '2026-')}`;
 
-    const circle = document.getElementById("detail-risk-circle");
-    const badge = document.getElementById("detail-risk-badge");
+    const dateStr = new Date(patient.created_at).toLocaleDateString("fr-FR");
+    document.getElementById("badge-analysis-date").textContent = `Analyse du ${dateStr}`;
+
+    // Donut de score de risque (Rose vibrant)
+    const scoreVal = Math.round(patient.risk_score);
+    document.getElementById("donut-pct-text").textContent = `${scoreVal} %`;
+    document.getElementById("text-ci-bounds").textContent = `${Math.round(patient.ci_lower)} – ${Math.round(patient.ci_upper)} %`;
+
+    // Pilule niveau de risque
+    const pillRisk = document.getElementById("pill-risk-level");
     if (patient.risk_score >= 70) {
-      circle.className = "w-36 h-36 rounded-full border-8 border-rose-500 flex flex-col items-center justify-center bg-white shadow-inner";
-      badge.textContent = "Risque Élevé";
-      badge.className = "text-[10px] uppercase font-bold text-rose-600 tracking-wider";
+      pillRisk.textContent = "Risque élevé";
+      pillRisk.className = "inline-block text-xs font-extrabold text-white bg-clinipurple-800 px-3.5 py-1 rounded-full shadow-sm";
     } else if (patient.risk_score >= 30) {
-      circle.className = "w-36 h-36 rounded-full border-8 border-amber-500 flex flex-col items-center justify-center bg-white shadow-inner";
-      badge.textContent = "Risque Modéré";
-      badge.className = "text-[10px] uppercase font-bold text-amber-600 tracking-wider";
+      pillRisk.textContent = "Risque moyen";
+      pillRisk.className = "inline-block text-xs font-extrabold text-white bg-[#8e52a8] px-3.5 py-1 rounded-full shadow-sm";
     } else {
-      circle.className = "w-36 h-36 rounded-full border-8 border-emerald-500 flex flex-col items-center justify-center bg-white shadow-inner";
-      badge.textContent = "Risque Faible";
-      badge.className = "text-[10px] uppercase font-bold text-emerald-600 tracking-wider";
+      pillRisk.textContent = "Risque faible";
+      pillRisk.className = "inline-block text-xs font-extrabold text-clinipurple-900 bg-[#e4daf0] px-3.5 py-1 rounded-full";
     }
 
-    // Afficher les paramètres biologiques
-    const paramsDiv = document.getElementById("detail-clinical-params");
-    paramsDiv.innerHTML = Object.entries(patient.clinical_data)
-      .map(([k, v]) => `<div><span class="text-slate-400">${k}:</span> <strong class="text-slate-800">${v}</strong></div>`)
-      .join("");
+    // Dessin du Donut avec Chart.js
+    renderDonutChart(scoreVal);
 
-    // Rendu du graphique SHAP
-    renderSHAPChart(patient.shap_summary);
-
-    // Charger les décisions médicales
-    loadPatientDecisions(patient.id);
+    // Rendu des barres horizontales SHAP (Exact Slide 4)
+    renderSlideShapBars(patient);
 
     navigate("patient-detail");
   } catch (err) {
@@ -475,89 +528,103 @@ async function viewPatientDetail(patientId) {
   }
 }
 
-function renderSHAPChart(shapSummary) {
-  const canvas = document.getElementById("shap-chart");
-  if (!canvas || !shapSummary) return;
+function renderDonutChart(percentage) {
+  const canvas = document.getElementById("risk-donut-canvas");
+  if (!canvas) return;
 
-  if (shapChartInstance) {
-    shapChartInstance.destroy();
+  if (donutChartInstance) {
+    donutChartInstance.destroy();
   }
 
-  const allContribs = shapSummary.all_contributions || [];
-  // Sélectionner les 8 variables les plus influentes
-  const topContribs = allContribs.slice(0, 8);
+  const remaining = Math.max(0, 100 - percentage);
 
-  const labels = topContribs.map((c) => c.label || c.feature);
-  const dataValues = topContribs.map((c) => c.impact_percentage);
-  const backgroundColors = dataValues.map((v) => (v >= 0 ? "rgba(239, 68, 68, 0.85)" : "rgba(16, 185, 129, 0.85)"));
-
-  shapChartInstance = new Chart(canvas, {
-    type: "bar",
+  donutChartInstance = new Chart(canvas, {
+    type: "doughnut",
     data: {
-      labels: labels,
       datasets: [
         {
-          label: "Impact sur la probabilité de risque (%)",
-          data: dataValues,
-          backgroundColor: backgroundColors,
-          borderRadius: 6,
+          data: [percentage, remaining],
+          backgroundColor: ["#d9538f", "#f0edf5"], // Rose vibrant du Slide 4 et gris violet clair
+          borderWidth: 0,
+          cutout: "78%",
+          borderRadius: 4,
         },
       ],
     },
     options: {
-      indexAxis: "y",
-      responsive: true,
+      responsive: false,
       maintainAspectRatio: false,
       plugins: {
         legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function (ctx) {
-              const val = ctx.parsed.x;
-              return `${val >= 0 ? "+" : ""}${val} % sur le risque global`;
-            },
-          },
-        },
-      },
-      scales: {
-        x: {
-          grid: { color: "rgba(226, 232, 240, 0.6)" },
-          title: { display: true, text: "Contribution au Risque (+ Aggravant / - Protecteur)" },
-        },
-        y: {
-          grid: { display: false },
-        },
+        tooltip: { enabled: false },
       },
     },
   });
+}
 
-  // Remplir les listes textuelles Top 5
-  const topRiskUl = document.getElementById("shap-top-risk-list");
-  const topProtUl = document.getElementById("shap-top-prot-list");
+function renderSlideShapBars(patient) {
+  const container = document.getElementById("shap-bars-container");
+  if (!container) return;
 
-  if (topRiskUl) {
-    topRiskUl.innerHTML = (shapSummary.top_5_risk_factors || [])
-      .map((f) => `<li>• <strong>${f.label}</strong> (${f.patient_value}) : <span class="text-rose-600 font-bold">+${f.impact_percentage}%</span></li>`)
-      .join("") || `<li class="text-slate-400">Aucun facteur aggravant majeur.</li>`;
-  }
+  const shapData = patient.shap_summary || {};
+  const contributions = shapData.all_contributions || [];
 
-  if (topProtUl) {
-    topProtUl.innerHTML = (shapSummary.top_5_protective_factors || [])
-      .map((f) => `<li>• <strong>${f.label}</strong> (${f.patient_value}) : <span class="text-emerald-600 font-bold">${f.impact_percentage}%</span></li>`)
-      .join("") || `<li class="text-slate-400">Aucun facteur protecteur majeur.</li>`;
+  // Formater les éléments avec les valeurs cliniques du patient
+  // Ex: Glycémie = 182 mg/dL -> +0,31
+  container.innerHTML = contributions
+    .slice(0, 7)
+    .map((c) => {
+      const isPositive = c.impact_percentage >= 0;
+      const barColor = isPositive ? "bg-clinipink-500" : "bg-clinipurple-900";
+      const sign = isPositive ? "+" : "";
+      
+      // Conversion en valeur unitaire normalisée style Slide (+0,31)
+      const formattedImpact = (c.impact_percentage / 50).toFixed(2).replace(".", ",");
+      const signPrefix = c.impact_percentage >= 0 ? `+${formattedImpact}` : `${formattedImpact}`;
+
+      // Largeur proportionnelle de la barre
+      const barWidth = Math.min(Math.abs(c.impact_percentage) * 3, 100);
+
+      // Unités
+      let unit = "";
+      if (c.feature === "glucose" || c.feature === "bgr") unit = " mg/dL";
+      else if (c.feature === "bmi") unit = "";
+      else if (c.feature === "age") unit = " ans";
+      else if (c.feature === "blood_pressure" || c.feature === "trestbps" || c.feature === "bp") unit = " mmHg";
+      else if (c.feature === "insulin") unit = " µU/mL";
+
+      return `
+        <div class="flex items-center text-xs py-1">
+          <div class="w-48 text-slate-800 font-semibold truncate pr-2">
+            ${c.label} = ${c.patient_value}${unit}
+          </div>
+          <div class="flex-1 flex items-center">
+            <div class="w-full bg-slate-50 h-3 rounded-full overflow-hidden flex items-center">
+              <div class="${barColor} h-2.5 rounded-full transition-all duration-500" style="width: ${Math.max(barWidth, 8)}%"></div>
+            </div>
+          </div>
+          <div class="w-16 text-right font-bold ${isPositive ? 'text-clinipink-500' : 'text-clinipurple-900'} pl-2 font-mono">
+            ${signPrefix}
+          </div>
+        </div>`;
+    })
+    .join("");
+
+  // Mise à jour de la boîte conseil
+  const hintEl = document.getElementById("shap-summary-hint");
+  if (hintEl && contributions.length > 0) {
+    const topFactor = contributions[0].label;
+    hintEl.textContent = `La ${topFactor.toLowerCase()} explique l'essentiel du score. Le médecin peut vérifier ces valeurs avant de décider.`;
   }
 }
 
 // =====================================================================
-// Avis Médical & Validation Clinique
+// Décision Médicale (Slide 4)
 // =====================================================================
-
-async function submitDoctorDecision(event) {
-  event.preventDefault();
+async function handleDoctorValidation(decisionType) {
   if (!currentActivePatient || !currentToken) return;
 
-  const decision = document.getElementById("select-doctor-decision").value;
-  const clinicalNote = document.getElementById("textarea-doctor-note").value;
+  const note = document.getElementById("doctor-note-textarea")?.value || "Suivi validé.";
 
   try {
     const res = await fetch(`${API_BASE}/patients/${currentActivePatient.id}/decision`, {
@@ -566,77 +633,50 @@ async function submitDoctorDecision(event) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${currentToken}`,
       },
-      body: JSON.stringify({ decision, clinical_note: clinicalNote }),
+      body: JSON.stringify({
+        decision: decisionType === "VALIDE" ? "SUIVI_VALIDE" : "EXAMEN_COMPLEMENTAIRE",
+        clinical_note: note,
+      }),
     });
 
-    if (!res.ok) throw new Error("Erreur d'enregistrement de l'avis médical.");
+    if (!res.ok) throw new Error("Erreur d'enregistrement.");
 
-    showToast("Avis médical signé et consigné dans le dossier.", "success");
-    document.getElementById("textarea-doctor-note").value = "";
-    loadPatientDecisions(currentActivePatient.id);
+    showToast(decisionType === "VALIDE" ? "Suivi médical validé." : "Examen complémentaire consigné.", "success");
   } catch (err) {
     showToast(err.message, "danger");
   }
 }
 
-async function loadPatientDecisions(patientId) {
-  try {
-    const res = await fetch(`${API_BASE}/patients/${patientId}/decisions`, {
-      headers: { Authorization: `Bearer ${currentToken}` },
-    });
-    if (!res.ok) return;
-
-    const decisions = await res.json();
-    const container = document.getElementById("decisions-history");
-    if (!container) return;
-
-    if (decisions.length === 0) {
-      container.innerHTML = `<span class="text-slate-400 block italic">Aucun avis médical n'a encore été signé pour ce patient.</span>`;
-      return;
-    }
-
-    container.innerHTML = decisions
-      .map(
-        (d) => `
-      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-        <div class="flex items-center justify-between font-semibold text-slate-800">
-          <span><i class="fa-solid fa-stamp text-teal-600 mr-1"></i> ${d.decision}</span>
-          <span class="text-[10px] text-slate-400">${new Date(d.created_at).toLocaleString("fr-FR")}</span>
-        </div>
-        <p class="text-slate-600 mt-1 italic">"${d.clinical_note}"</p>
-      </div>`
-      )
-      .join("");
-  } catch (err) {
-    console.error(err);
+// =====================================================================
+// Import CSV (Slide 2 & Page dédiée)
+// =====================================================================
+function handleSideCSVSelected(event) {
+  const file = event.target.files[0];
+  if (file) {
+    uploadCSVFile(file, currentSelectedDisease);
   }
 }
 
-// =====================================================================
-// Import CSV & Contrôle Qualité
-// =====================================================================
-
-async function handleCSVUpload(event) {
-  event.preventDefault();
-  if (!currentToken) {
-    openAuthModal();
-    return;
-  }
-
-  const fileInput = document.getElementById("csv-file-input");
-  const disease = document.getElementById("csv-disease-select").value;
-
+function executeCSVUpload() {
+  const fileInput = document.getElementById("main-csv-file-input");
+  const disease = document.getElementById("main-csv-disease")?.value || "diabetes";
   if (!fileInput.files || fileInput.files.length === 0) {
     showToast("Veuillez sélectionner un fichier CSV.", "danger");
     return;
   }
+  uploadCSVFile(fileInput.files[0], disease);
+}
 
-  const btn = document.getElementById("btn-upload-csv");
-  btn.disabled = true;
-  btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Contrôle Qualité & Traitement...`;
+async function uploadCSVFile(file, disease) {
+  if (!currentToken) {
+    checkAuthState();
+    return;
+  }
+
+  showToast("Audit et contrôle qualité du CSV en cours...", "info");
 
   const formData = new FormData();
-  formData.append("file", fileInput.files[0]);
+  formData.append("file", file);
 
   try {
     const res = await fetch(`${API_BASE}/patients/import?disease_type=${disease}`, {
@@ -646,71 +686,51 @@ async function handleCSVUpload(event) {
     });
 
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Échec de l'import CSV.");
+    if (!res.ok) throw new Error(data.detail || "Échec de l'import.");
 
-    showToast(`Succès : ${data.imported_count} patients importés et évalués.`, "success");
+    showToast(`Succès : ${data.imported_count} patients importés.`, "success");
 
-    // Afficher le rapport qualité
-    const resultsZone = document.getElementById("csv-results-zone");
-    resultsZone.classList.remove("hidden");
+    // Remplir les indicateurs de contrôle qualité si visibles
+    const resultsBox = document.getElementById("csv-audit-results");
+    if (resultsBox) {
+      resultsBox.classList.remove("hidden");
+      document.getElementById("qc-total-rows").textContent = data.total_rows;
+      document.getElementById("qc-duplicate-rows").textContent = `${data.data_quality_report.duplicate_rows} (${data.data_quality_report.duplicate_percentage} %)`;
+      document.getElementById("qc-imported-count").textContent = data.imported_count;
+    }
 
-    document.getElementById("csv-total-rows").textContent = data.total_rows;
-    document.getElementById("csv-duplicate-rows").textContent = `${data.data_quality_report.duplicate_rows} (${data.data_quality_report.duplicate_percentage} %)`;
-    document.getElementById("csv-imported-count").textContent = data.imported_count;
-
-    const badge = document.getElementById("csv-quality-badge");
-    badge.textContent = `Score Qualité : ${data.data_quality_report.quality_score}/100 (${data.data_quality_report.quality_status})`;
-
-    const recoDiv = document.getElementById("csv-recommendations");
-    recoDiv.innerHTML = data.data_quality_report.recommendations.map((r) => `<div>• ${r}</div>`).join("");
+    loadDashboardPatients();
+    navigate("dashboard");
   } catch (err) {
     showToast(err.message, "danger");
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = `<i class="fa-solid fa-file-arrow-up mr-1.5"></i> Auditer & Importer les Données`;
   }
 }
 
 // =====================================================================
-// Benchmark Data Leakage & Registre d'Audit
+// Registre d'Audit (Modèle & Fiabilité)
 // =====================================================================
-
-async function loadLeakageData() {
-  if (!currentToken) return;
-  try {
-    const res = await fetch(`${API_BASE}/analytics/data-leakage-benchmark`, {
-      headers: { Authorization: `Bearer ${currentToken}` },
-    });
-    if (!res.ok) return;
-    const bench = await res.json();
-    console.log("Benchmark Data Leakage :", bench);
-  } catch (err) {
-    console.error(err);
-  }
-}
-
 async function loadAuditLogs() {
   if (!currentToken) return;
   try {
-    const res = await fetch(`${API_BASE}/analytics/audit?limit=25`, {
+    const res = await fetch(`${API_BASE}/analytics/audit?limit=20`, {
       headers: { Authorization: `Bearer ${currentToken}` },
     });
     if (!res.ok) return;
 
     const logs = await res.json();
-    const tbody = document.getElementById("audit-table-body");
+    const tbody = document.getElementById("audit-logs-table-body");
     if (!tbody) return;
 
     tbody.innerHTML = logs
       .map(
         (l) => `
-      <tr class="hover:bg-slate-50">
-        <td class="px-5 py-2.5 font-mono text-slate-500">${new Date(l.timestamp).toLocaleTimeString("fr-FR")}</td>
-        <td class="px-5 py-2.5 font-semibold text-slate-800">${l.username}</td>
-        <td class="px-5 py-2.5"><span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-mono">${l.action}</span></td>
-        <td class="px-5 py-2.5 font-mono text-teal-600 font-bold">${l.patient_code}</td>
-        <td class="px-5 py-2.5 text-slate-600 truncate max-w-xs" title="${l.details}">${l.details}</td>
-      </tr>`
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-mono text-slate-400">${new Date(l.timestamp).toLocaleTimeString("fr-FR")}</td>
+          <td class="px-4 py-2 font-bold text-slate-800">${l.username}</td>
+          <td class="px-4 py-2"><span class="bg-clinipurple-50 text-clinipurple-800 px-2 py-0.5 rounded font-mono">${l.action}</span></td>
+          <td class="px-4 py-2 font-mono font-bold text-slate-700">${l.patient_code}</td>
+          <td class="px-4 py-2 text-slate-500 truncate max-w-xs">${l.details}</td>
+        </tr>`
       )
       .join("");
   } catch (err) {
@@ -719,9 +739,8 @@ async function loadAuditLogs() {
 }
 
 // =====================================================================
-// Utilitaires UI (Toast Notifications)
+// Notifications Toast
 // =====================================================================
-
 function showToast(message, type = "success") {
   const toast = document.getElementById("toast");
   const msgEl = document.getElementById("toast-message");
@@ -735,7 +754,7 @@ function showToast(message, type = "success") {
   } else if (type === "danger") {
     icon.className = "fa-solid fa-circle-exclamation text-rose-400 text-lg";
   } else {
-    icon.className = "fa-solid fa-circle-info text-teal-400 text-lg";
+    icon.className = "fa-solid fa-circle-info text-clinipurple-200 text-lg";
   }
 
   toast.classList.remove("hidden");

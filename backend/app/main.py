@@ -7,14 +7,16 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 from backend.app.config import settings
-from backend.app.database import engine, Base
+from backend.app.database import engine, Base, SessionLocal
+from backend.app.models import User
+from backend.app.security import hash_password
 from backend.app.routers import auth, patients, analytics
 from backend.app.services.ml_service import ml_engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialisation au démarrage : création des tables SQL et chargement des modèles ML."""
+    """Initialisation au démarrage : création des tables SQL, seed admin et chargement des modèles ML."""
     print("------------------------------------------------------------------")
     print(f"Démarrage de {settings.PROJECT_NAME} v{settings.VERSION}")
     print(f"Avertissement : {settings.LEGAL_DISCLAIMER}")
@@ -24,7 +26,33 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     print("[Base de Données] Schémas et tables synchronisés.")
 
-    # 2. Charger les artefacts d'apprentissage automatique en mémoire
+    # 2. Garantir la présence et l'activation du compte soignant par défaut
+    try:
+        with SessionLocal() as db:
+            user = db.query(User).filter_by(username="dr_amine").first()
+            if not user:
+                user = User(
+                    username="dr_amine",
+                    email="dr.amine@clinirisk.tn",
+                    hashed_password=hash_password("Clinirisk2026!"),
+                    full_name="Dr. Amine Triki",
+                    role="admin",
+                    is_active=True,
+                    is_admin=True,
+                )
+                db.add(user)
+                db.commit()
+                print("[Sécurité] Compte Administrateur 'dr_amine' initialisé avec succès.")
+            elif not user.is_active:
+                user.is_active = True
+                user.is_admin = True
+                user.role = "admin"
+                db.commit()
+                print("[Sécurité] Compte 'dr_amine' réactivé en tant qu'administrateur.")
+    except Exception as e:
+        print(f"[Avertissement Seed] Erreur vérification compte par défaut: {e}")
+
+    # 3. Charger les artefacts d'apprentissage automatique en mémoire
     ml_engine.load_artifacts()
     if ml_engine.is_loaded:
         print("[ML Service] Modèles prédictifs chargés en mémoire avec succès.")
