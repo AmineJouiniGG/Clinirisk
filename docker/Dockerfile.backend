@@ -10,7 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+COPY ml/ckd_research/pyproject.toml ml/ckd_research/pyproject.toml
+COPY ml/ckd_research/src/ckd/__init__.py ml/ckd_research/src/ckd/data_loader.py \
+    ml/ckd_research/src/ckd/evaluate.py ml/ckd_research/src/ckd/inference.py \
+    ml/ckd_research/src/ckd/
+RUN pip install --no-cache-dir --user -r requirements.txt ./ml/ckd_research
 
 # Étape 2 : Image d'Exécution Finale Durcie
 FROM python:3.11-slim AS runner
@@ -27,7 +31,7 @@ ENV PATH=/home/appuser/.local/bin:$PATH
 
 # Copier le code source de l'application
 COPY backend/app /app/backend/app
-COPY ml /app/ml
+COPY ml/data_loader.py ml/data_quality_report.py ml/explain.py ml/pipeline.py /app/ml/
 COPY frontend /app/frontend
 
 RUN chown -R appuser:appgroup /app

@@ -1,0 +1,26 @@
+{
+  "selected_model_name": "Logistic Regression",
+  "rows_verified": 100,
+  "feature_count": 24,
+  "source_rows_match": true,
+  "class_predictions_match": true,
+  "probabilities_match": true,
+  "metrics_match": true,
+  "standalone_final_model_matches": true,
+  "max_probability_absolute_difference": 1.1102230246251565e-16,
+  "tolerance": 1e-12,
+  "metrics": {
+    "accuracy": 0.96,
+    "precision": 1.0,
+    "recall_sensitivity": 0.9354838709677419,
+    "specificity": 1.0,
+    "f1": 0.9666666666666667,
+    "roc_auc": 0.9957555178268251,
+    "pr_auc": 0.997544525961616,
+    "true_negative": 38,
+    "false_positive": 0,
+    "false_negative": 4,
+    "true_positive": 58
+  },
+  "first_source_row": "2"
+}

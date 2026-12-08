@@ -1,6 +1,15 @@
+import math
 from datetime import datetime
-from typing import Optional, List, Dict, Any, Union
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from typing import Optional, List, Dict, Any, Union, Literal
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    StrictFloat,
+    StrictInt,
+    field_validator,
+)
 
 
 # =====================================================================
@@ -57,6 +66,84 @@ class KidneyInput(BaseModel):
     rbc: str = Field(default="normal", description="'normal' ou 'abnormal'")
     htn: str = Field(default="no", description="'yes' ou 'no'")
     appet: str = Field(default="good", description="'good' ou 'poor'")
+
+
+CKDResearchNumber = StrictInt | StrictFloat
+
+
+class CKDResearchFeatures(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    age: StrictInt = Field(..., ge=1, le=120)
+    bp: CKDResearchNumber
+    bgr: CKDResearchNumber
+    bu: CKDResearchNumber
+    sc: CKDResearchNumber
+    sod: CKDResearchNumber
+    pot: CKDResearchNumber
+    hemo: CKDResearchNumber
+    pcv: CKDResearchNumber
+    wbcc: CKDResearchNumber
+    rbcc: CKDResearchNumber
+    sg: Literal[1.005, 1.01, 1.015, 1.02, 1.025]
+    al: StrictInt = Field(..., ge=0, le=5)
+    su: StrictInt = Field(..., ge=0, le=5)
+    rbc: Literal["normal", "abnormal"]
+    pc: Literal["normal", "abnormal"]
+    pcc: Literal["present", "notpresent"]
+    ba: Literal["present", "notpresent"]
+    htn: Literal["yes", "no"]
+    dm: Literal["yes", "no"]
+    cad: Literal["yes", "no"]
+    appet: Literal["good", "poor"]
+    pe: Literal["yes", "no"]
+    ane: Literal["yes", "no"]
+
+    @field_validator(
+        "bp",
+        "bgr",
+        "bu",
+        "sc",
+        "sod",
+        "pot",
+        "hemo",
+        "pcv",
+        "wbcc",
+        "rbcc",
+        "sg",
+    )
+    @classmethod
+    def validate_finite_positive_measurements(cls, value):
+        numeric_value = float(value)
+        if not math.isfinite(numeric_value) or numeric_value <= 0:
+            raise ValueError("Measurement must be finite and greater than zero.")
+        return value
+
+
+class CKDResearchPredictionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    features: CKDResearchFeatures
+
+
+class CKDResearchPrediction(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    predicted_class: Literal["ckd", "notckd"]
+    ckd_probability: FiniteFloat = Field(..., ge=0, le=1)
+    model_name: str
+    model_version: str
+    schema_version: str
+    disclaimer: str
+
+
+class CKDResearchReadiness(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    status: Literal["ready", "unavailable", "incompatible"]
+    ready: bool
+    model_version: Optional[str] = None
+    schema_version: Optional[str] = None
 
 
 # =====================================================================

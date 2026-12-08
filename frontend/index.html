@@ -50,6 +50,33 @@
       border-color: #53238a !important;
       box-shadow: 0 0 0 3px rgba(83, 35, 138, 0.15) !important;
     }
+    @media (max-width: 639px) {
+      #app-sidebar {
+        width: 4rem !important;
+        padding: 0.5rem !important;
+      }
+      #app-sidebar > div:first-child > div,
+      #app-sidebar nav button {
+        justify-content: center;
+      }
+      #app-sidebar > div:first-child > div > span,
+      #app-sidebar nav button > span,
+      #app-sidebar .sidebar-user-details {
+        display: none;
+      }
+      #app-sidebar nav button {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+      }
+      #app-sidebar > div:last-child {
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      #app-container > main {
+        min-width: 0;
+        padding: 0.75rem;
+      }
+    }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden bg-[#f0ecf6] font-sans text-slate-800 antialiased selection:bg-clinipurple-200">
@@ -135,11 +162,11 @@
           <form onsubmit="handleAuthSubmit(event, 'login')" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">E-mail professionnel ou identifiant</label>
-              <input type="text" id="login-email" required value="dr_amine" placeholder="dr.karim@clinique.tn" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
+              <input type="text" id="login-email" required placeholder="dr.karim@clinique.tn" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe</label>
-              <input type="password" id="login-password" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
+              <input type="password" id="login-password" required placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
             </div>
 
             <div class="flex items-center justify-between text-xs text-slate-500">
@@ -207,11 +234,11 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-[11px] font-semibold text-slate-700 mb-1">Mot de passe</label>
-                <input type="password" id="reg-password" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+                <input type="password" id="reg-password" required placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
               </div>
               <div>
                 <label class="block text-[11px] font-semibold text-slate-700 mb-1">Confirmation</label>
-                <input type="password" id="reg-confirm" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+                <input type="password" id="reg-confirm" required placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
               </div>
             </div>
 
@@ -246,36 +273,36 @@
     <!-- ============================================================== -->
     <!-- SIDEBAR GAUCHE PLEIN ÉCRAN VIOLETTE PROFONDE (SLIDES DESIGN) -->
     <!-- ============================================================== -->
-    <aside id="app-sidebar" class="w-64 h-full bg-clinipurple-700 text-white flex flex-col justify-between p-5 select-none shrink-0 transition-all shadow-xl z-20">
+    <aside id="app-sidebar" class="w-16 sm:w-64 h-full bg-clinipurple-700 text-white flex flex-col justify-between p-2 sm:p-5 select-none shrink-0 transition-all shadow-xl z-20">
       <div class="space-y-8">
         <!-- Logo CliniRisk avec Cœur blanc -->
-        <div class="flex items-center space-x-3 cursor-pointer" onclick="navigate('dashboard')">
+        <div class="flex items-center justify-center sm:justify-start space-x-3 cursor-pointer" onclick="navigate('dashboard')" title="CliniRisk">
           <div class="w-9 h-9 rounded-xl bg-white flex items-center justify-center text-clinipurple-700 shadow-md">
             <i class="fa-solid fa-heart text-base text-clinipurple-700"></i>
           </div>
-          <span class="text-xl font-bold tracking-tight text-white">CliniRisk</span>
+          <span class="hidden sm:inline text-xl font-bold tracking-tight text-white">CliniRisk</span>
         </div>
 
         <!-- Menu de navigation principal -->
         <nav class="space-y-1.5 text-sm font-medium">
-          <button onclick="navigate('dashboard')" id="nav-item-dashboard" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+          <button onclick="navigate('dashboard')" id="nav-item-dashboard" title="Tableau de bord" aria-label="Tableau de bord" class="sidebar-item w-full flex items-center justify-center sm:justify-start space-x-3 px-2 sm:px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
             <i class="fa-solid fa-table-cells-large text-base w-5 text-center"></i>
-            <span>Tableau de bord</span>
+            <span class="hidden sm:inline">Tableau de bord</span>
           </button>
 
-          <button onclick="navigate('new-patient')" id="nav-item-new-patient" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+          <button onclick="navigate('new-patient')" id="nav-item-new-patient" title="Nouveau patient" aria-label="Nouveau patient" class="sidebar-item w-full flex items-center justify-center sm:justify-start space-x-3 px-2 sm:px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
             <i class="fa-solid fa-plus text-base w-5 text-center"></i>
-            <span>Nouveau patient</span>
+            <span class="hidden sm:inline">Nouveau patient</span>
           </button>
 
-          <button onclick="navigate('patient-detail')" id="nav-item-fiches" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+          <button onclick="navigate('patient-detail')" id="nav-item-fiches" title="Fiches patients" aria-label="Fiches patients" class="sidebar-item w-full flex items-center justify-center sm:justify-start space-x-3 px-2 sm:px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
             <i class="fa-solid fa-user-group text-base w-5 text-center"></i>
-            <span>Fiches patients</span>
+            <span class="hidden sm:inline">Fiches patients</span>
           </button>
 
-          <button onclick="navigate('leakage-benchmark')" id="nav-item-modele" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+          <button onclick="navigate('leakage-benchmark')" id="nav-item-modele" title="Modèle et fiabilité" aria-label="Modèle et fiabilité" class="sidebar-item w-full flex items-center justify-center sm:justify-start space-x-3 px-2 sm:px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
             <i class="fa-solid fa-chart-line text-base w-5 text-center"></i>
-            <span>Modèle &amp; fiabilité</span>
+            <span class="hidden sm:inline">Modèle &amp; fiabilité</span>
           </button>
 
           <a href="/static/skin-cancer.html" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
@@ -286,17 +313,17 @@
       </div>
 
       <!-- Pied de Sidebar : Avatar Médecin & Déconnexion -->
-      <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+      <div class="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center space-x-3 overflow-hidden">
           <div id="user-avatar-badge" class="w-10 h-10 rounded-full bg-clinipink-500 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md">
             DK
           </div>
-          <div class="overflow-hidden">
+          <div class="sidebar-user-details hidden sm:block overflow-hidden">
             <p id="user-display-name" class="text-sm font-bold text-white truncate">Dr Karim</p>
             <p id="user-display-specialty" class="text-xs text-clinipurple-200 truncate">Médecine générale</p>
           </div>
         </div>
-        <button onclick="logout()" class="text-white/60 hover:text-white hover:bg-white/10 p-2 rounded-xl transition" title="Déconnexion">
+        <button onclick="logout()" class="text-white/60 hover:text-white hover:bg-white/10 p-2 rounded-xl transition" title="Déconnexion" aria-label="Déconnexion">
           <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
         </button>
       </div>
@@ -305,7 +332,7 @@
     <!-- ============================================================== -->
     <!-- ZONE DE CONTENU PRINCIPALE PLEIN ÉCRAN -->
     <!-- ============================================================== -->
-    <main class="flex-1 h-full bg-white overflow-y-auto p-6 sm:p-8 lg:p-10 relative">
+    <main class="flex-1 min-w-0 h-full bg-white overflow-y-auto p-3 sm:p-8 lg:p-10 relative">
 
           <!-- ------------------------------------------------------------ -->
           <!-- VUE 1 : TABLEAU DE BORD (SLIDE 3 : "Patients du jour") -->
@@ -355,18 +382,21 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <!-- CARTE GAUCHE : Formulaire de Saisie (65%) -->
               <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <h2 class="text-sm font-bold text-slate-800">Formulaire de saisie</h2>
-                  <!-- Tabs Pilules violettes : Diabète, Cœur, Rein -->
-                  <div class="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-                    <button type="button" onclick="selectDiseaseTab('diabetes')" id="tab-btn-diabetes" class="disease-pill px-3 py-1.5 rounded-lg bg-clinipurple-700 text-white transition flex items-center space-x-1.5 shadow-sm">
+                  <!-- Disease navigation: legacy forms plus separate CKD research -->
+                  <div class="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                    <button type="button" onclick="selectDiseaseTab('diabetes')" id="tab-btn-diabetes" class="disease-pill whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg bg-clinipurple-700 text-white transition flex items-center justify-center space-x-1.5 shadow-sm">
                       <span>🩸</span> <span>Diabète</span>
                     </button>
-                    <button type="button" onclick="selectDiseaseTab('heart')" id="tab-btn-heart" class="disease-pill px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+                    <button type="button" onclick="selectDiseaseTab('heart')" id="tab-btn-heart" class="disease-pill whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
                       <span>❤️</span> <span>Cœur</span>
                     </button>
-                    <button type="button" onclick="selectDiseaseTab('kidney')" id="tab-btn-kidney" class="disease-pill px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+                    <button type="button" onclick="selectDiseaseTab('kidney')" id="tab-btn-kidney" class="disease-pill whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
                       <span>🫘</span> <span>Rein</span>
+                    </button>
+                    <button type="button" onclick="navigate('ckd-research')" id="tab-btn-ckd-research" title="CKD Research" class="disease-pill whitespace-nowrap px-2.5 sm:px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center justify-center space-x-1.5">
+                      <span aria-hidden="true">🫘</span> <span>CKD Research</span>
                     </button>
                   </div>
                 </div>
@@ -583,6 +613,115 @@
                 </div>
               </div>
             </div>
+          </section>
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- CKD RESEARCH : FORMULAIRE DE RECHERCHE INDÉPENDANT -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-ckd-research" class="hidden space-y-6 max-w-6xl mx-auto">
+            <header class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-100 pb-5">
+              <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">CKD Research</h1>
+                <p class="text-sm text-slate-600 mt-1">Évaluation expérimentale indépendante du dossier patient existant.</p>
+              </div>
+              <div class="flex items-center gap-2 self-start">
+                <span id="ckd-research-readiness" role="status" aria-live="polite" class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                  Vérification du modèle…
+                </span>
+                <button type="button" onclick="loadCKDResearchReadiness()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label="Actualiser l'état du modèle">
+                  Actualiser
+                </button>
+              </div>
+            </header>
+
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              Modèle expérimental de recherche. Le résultat ne constitue pas un diagnostic médical. Tous les champs sont requis; aucune valeur n'est préremplie ou estimée.
+            </div>
+            <p id="ckd-research-readiness-message" class="hidden text-sm" role="status"></p>
+
+            <form id="ckd-research-form" onsubmit="submitCKDResearchPrediction(event)" autocomplete="off" class="space-y-5">
+              <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm" aria-labelledby="ckd-section-patient">
+                <div class="mb-4 border-b border-slate-100 pb-3">
+                  <h2 id="ckd-section-patient" class="text-base font-bold text-slate-900">A. Informations du patient</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <label for="ckd-age" class="mb-1 block text-sm font-semibold text-slate-700">Âge (age)</label>
+                    <input id="ckd-age" name="age" type="number" min="1" max="120" step="1" required class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-age-error">
+                    <span id="ckd-age-error" class="sr-only">Saisissez un âge entier entre 1 et 120.</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm" aria-labelledby="ckd-section-labs">
+                <div class="mb-4 border-b border-slate-100 pb-3">
+                  <h2 id="ckd-section-labs" class="text-base font-bold text-slate-900">B. Mesures sanguines et biologiques</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div><label for="ckd-bp" class="mb-1 block text-sm font-semibold text-slate-700">Pression artérielle (bp)</label><input id="ckd-bp" name="bp" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-bp-error"><span id="ckd-bp-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-bgr" class="mb-1 block text-sm font-semibold text-slate-700">Glycémie aléatoire (bgr)</label><input id="ckd-bgr" name="bgr" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-bgr-error"><span id="ckd-bgr-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-bu" class="mb-1 block text-sm font-semibold text-slate-700">Urée sanguine (bu)</label><input id="ckd-bu" name="bu" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-bu-error"><span id="ckd-bu-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-sc" class="mb-1 block text-sm font-semibold text-slate-700">Créatinine sérique (sc)</label><input id="ckd-sc" name="sc" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-sc-error"><span id="ckd-sc-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-sod" class="mb-1 block text-sm font-semibold text-slate-700">Sodium (sod)</label><input id="ckd-sod" name="sod" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-sod-error"><span id="ckd-sod-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-pot" class="mb-1 block text-sm font-semibold text-slate-700">Potassium (pot)</label><input id="ckd-pot" name="pot" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-pot-error"><span id="ckd-pot-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-hemo" class="mb-1 block text-sm font-semibold text-slate-700">Hémoglobine (hemo)</label><input id="ckd-hemo" name="hemo" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-hemo-error"><span id="ckd-hemo-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-pcv" class="mb-1 block text-sm font-semibold text-slate-700">Volume cellulaire (pcv)</label><input id="ckd-pcv" name="pcv" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-pcv-error"><span id="ckd-pcv-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-wbcc" class="mb-1 block text-sm font-semibold text-slate-700">Globules blancs (wbcc)</label><input id="ckd-wbcc" name="wbcc" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-wbcc-error"><span id="ckd-wbcc-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                  <div><label for="ckd-rbcc" class="mb-1 block text-sm font-semibold text-slate-700">Globules rouges (rbcc)</label><input id="ckd-rbcc" name="rbcc" type="number" step="any" required inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" aria-describedby="ckd-rbcc-error"><span id="ckd-rbcc-error" class="sr-only">Saisissez un nombre fini supérieur à zéro.</span></div>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm" aria-labelledby="ckd-section-urine">
+                <div class="mb-4 border-b border-slate-100 pb-3">
+                  <h2 id="ckd-section-urine" class="text-base font-bold text-slate-900">C. Analyse urinaire</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div><label for="ckd-sg" class="mb-1 block text-sm font-semibold text-slate-700">Densité urinaire (sg)</label><select id="ckd-sg" name="sg" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="1.005">1.005</option><option value="1.01">1.010</option><option value="1.015">1.015</option><option value="1.02">1.020</option><option value="1.025">1.025</option></select></div>
+                  <div><label for="ckd-al" class="mb-1 block text-sm font-semibold text-slate-700">Albumine (al)</label><input id="ckd-al" name="al" type="number" min="0" max="5" step="1" required inputmode="numeric" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"></div>
+                  <div><label for="ckd-su" class="mb-1 block text-sm font-semibold text-slate-700">Sucre urinaire (su)</label><input id="ckd-su" name="su" type="number" min="0" max="5" step="1" required inputmode="numeric" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"></div>
+                  <div><label for="ckd-rbc" class="mb-1 block text-sm font-semibold text-slate-700">Globules rouges urinaires (rbc)</label><select id="ckd-rbc" name="rbc" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="normal">normal</option><option value="abnormal">abnormal</option></select></div>
+                  <div><label for="ckd-pc" class="mb-1 block text-sm font-semibold text-slate-700">Cellules pus (pc)</label><select id="ckd-pc" name="pc" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="normal">normal</option><option value="abnormal">abnormal</option></select></div>
+                  <div><label for="ckd-pcc" class="mb-1 block text-sm font-semibold text-slate-700">Agrégats cellulaires (pcc)</label><select id="ckd-pcc" name="pcc" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="present">present</option><option value="notpresent">notpresent</option></select></div>
+                  <div><label for="ckd-ba" class="mb-1 block text-sm font-semibold text-slate-700">Bactéries (ba)</label><select id="ckd-ba" name="ba" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="present">present</option><option value="notpresent">notpresent</option></select></div>
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm" aria-labelledby="ckd-section-history">
+                <div class="mb-4 border-b border-slate-100 pb-3">
+                  <h2 id="ckd-section-history" class="text-base font-bold text-slate-900">D. Antécédents et observations cliniques</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div><label for="ckd-htn" class="mb-1 block text-sm font-semibold text-slate-700">Hypertension (htn)</label><select id="ckd-htn" name="htn" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="yes">yes</option><option value="no">no</option></select></div>
+                  <div><label for="ckd-dm" class="mb-1 block text-sm font-semibold text-slate-700">Diabète (dm)</label><select id="ckd-dm" name="dm" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="yes">yes</option><option value="no">no</option></select></div>
+                  <div><label for="ckd-cad" class="mb-1 block text-sm font-semibold text-slate-700">Maladie coronarienne (cad)</label><select id="ckd-cad" name="cad" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="yes">yes</option><option value="no">no</option></select></div>
+                  <div><label for="ckd-appet" class="mb-1 block text-sm font-semibold text-slate-700">Appétit (appet)</label><select id="ckd-appet" name="appet" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="good">good</option><option value="poor">poor</option></select></div>
+                  <div><label for="ckd-pe" class="mb-1 block text-sm font-semibold text-slate-700">Œdème pédieux (pe)</label><select id="ckd-pe" name="pe" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="yes">yes</option><option value="no">no</option></select></div>
+                  <div><label for="ckd-ane" class="mb-1 block text-sm font-semibold text-slate-700">Anémie (ane)</label><select id="ckd-ane" name="ane" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"><option value="" selected disabled>Sélectionner…</option><option value="yes">yes</option><option value="no">no</option></select></div>
+                </div>
+              </section>
+
+              <div id="ckd-research-form-error" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert"></div>
+              <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="reset" class="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Effacer les champs</button>
+                <button type="submit" id="btn-submit-ckd-research" disabled class="rounded-xl bg-clinipurple-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-clinipurple-800 disabled:cursor-not-allowed disabled:opacity-50">
+                  Calculer la prédiction de recherche
+                </button>
+              </div>
+            </form>
+
+            <section id="ckd-research-result" class="hidden rounded-2xl border border-clinipurple-200 bg-clinipurple-50/50 p-5 sm:p-6" aria-labelledby="ckd-result-title" aria-live="polite">
+              <h2 id="ckd-result-title" class="text-lg font-bold text-slate-900">Résultat du modèle de recherche</h2>
+              <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Predicted class (research model)</dt><dd id="ckd-result-class" class="mt-1 text-lg font-bold text-slate-900"></dd></div>
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Model-estimated CKD probability</dt><dd id="ckd-result-probability" class="mt-1 text-lg font-bold text-clinipurple-800"></dd></div>
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Modèle</dt><dd id="ckd-result-model" class="mt-1 text-sm font-semibold text-slate-800"></dd></div>
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Version du modèle</dt><dd id="ckd-result-model-version" class="mt-1 break-all text-sm text-slate-800"></dd></div>
+                <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Version du schéma</dt><dd id="ckd-result-schema-version" class="mt-1 break-all text-sm text-slate-800"></dd></div>
+              </dl>
+              <p id="ckd-result-disclaimer" class="mt-5 border-t border-clinipurple-100 pt-4 text-sm font-medium text-slate-700"></p>
+              <p class="mt-2 text-xs text-slate-500">Résultat expérimental uniquement; il ne constitue pas un diagnostic médical et n'est pas ajouté à l'historique patient.</p>
+            </section>
           </section>
 
           <!-- ------------------------------------------------------------ -->
@@ -830,6 +969,6 @@
   </div>
 
   <!-- Scripts JavaScript de l'Application -->
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=login-script-fix"></script>
 </body>
 </html>

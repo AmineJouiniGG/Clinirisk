@@ -1,0 +1,6 @@
+model,accuracy,precision,recall_sensitivity,specificity,f1,roc_auc,pr_auc,true_negative,false_positive,false_negative,true_positive
+Random Forest,1.0,1.0,1.0,1.0,1.0,1.0,1.0,38,0,0,62
+CatBoost,1.0,1.0,1.0,1.0,1.0,1.0,1.0,38,0,0,62
+XGBoost,0.99,1.0,0.9838709677419355,1.0,0.991869918699187,1.0,1.0,38,0,1,61
+Stacking,1.0,1.0,1.0,1.0,1.0,1.0,1.0,38,0,0,62
+Logistic Regression,0.96,1.0,0.9354838709677419,1.0,0.9666666666666667,0.9957555178268251,0.997544525961616,38,0,4,58

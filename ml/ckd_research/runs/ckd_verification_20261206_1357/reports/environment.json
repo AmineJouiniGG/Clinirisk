@@ -1,0 +1,45 @@
+{
+  "python_version": "3.12.3",
+  "operating_system": "Linux-6.14.0-37-generic-x86_64-with-glibc2.39",
+  "execution_date_utc": "2026-12-06T13:03:28+00:00",
+  "git": {
+    "branch": "feature/ckd-research-module",
+    "commit": "1cdfae88bfb9ed37c428d17ceaf2a9a7ebdfb5ac",
+    "working_tree_dirty": true
+  },
+  "dataset": {
+    "path": "/home/yesser/python-lessons/Clinirisk/ml/ckd_research/data/raw/ckd.csv",
+    "sha256": "0eeea8d17f5ad8792d854999d6ddf1602ec4e116616f6ccdfdaef0ba8109e694"
+  },
+  "split_audit": {
+    "exact_duplicate_rows_removed_before_split": 0,
+    "row_index_overlap_count": 0,
+    "identical_predictor_rows_across_split": 0
+  },
+  "random_seed": 42,
+  "training_configuration": {
+    "test_size": 0.25,
+    "cv_splits": 5,
+    "cv_strategy": "StratifiedKFold(shuffle=True)",
+    "models": [
+      "Logistic Regression",
+      "Random Forest",
+      "XGBoost",
+      "CatBoost",
+      "Stacking"
+    ],
+    "positive_class": "ckd",
+    "selection_metric": "training-only mean stratified CV ROC-AUC"
+  },
+  "packages": {
+    "catboost": "1.2.10",
+    "joblib": "1.6.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.7.2",
+    "seaborn": "0.13.2",
+    "shap": "0.49.1",
+    "xgboost-cpu": "2.1.4"
+  }
+}
