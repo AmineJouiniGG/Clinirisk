@@ -4,35 +4,29 @@ Conformément au standard méthodologique de Mitchell et al. (*Model Cards for M
 
 ---
 
-## 1. Modèle 1 : Prédiction du Risque de Diabète de Type 2 (Pima Diabetes)
+## 1. Modèle 1 : Prédiction du Risque de Diabète de Type 2 (dataset D9)
 
 ### 1.1 Informations Générales
-- **Nom du Modèle :** `clinirisk-diabetes-stacking-calibrated-v1`
-- **Type d'Algorithme :** Stacking Classifier (`RandomForestClassifier` + `HistGradientBoostingClassifier` $\rightarrow$ Méta-modèle `LogisticRegression`) avec calibration de probabilité sigmoidale (`CalibratedClassifierCV`).
-- **Date d'Entraînement :** Novembre 2026.
+- **Nom du Modèle :** `doctorain-d9-extratrees`
+- **Type d'Algorithme :** Extra Trees, retenu par la procédure de `ml/src/23_amelioration_shap_lime.py` (validation croisée sur le training uniquement, seuil choisi hors-fold). Les scripts `doctorain_reproduction.py` et `23_amelioration_shap_lime.py` ne sont pas modifiés.
+- **Données :** `ml/data/D9_clean.csv` (Pima, 768 lignes). Découpage 80/20 stratifié, graine 42.
 - **Licence :** MIT (Recherche Académique).
 
 ### 1.2 Données d'Entraînement et Traitement du Biais
 - **Source :** National Institute of Diabetes and Digestive and Kidney Diseases (Pima Indians Diabetes Dataset, 768 observations).
-- **Problème Détecté & Traitement :**
-  - Les valeurs `0` pour la glycémie, la pression artérielle diastolique, l'épaisseur du pli tricipital, l'insuline et l'IMC correspondent à des données physiologiquement absurdes (valeurs manquantes masquées).
-  - Traitement : Conversion `0 -> NaN`, suivi d'une imputation par médiane ajustée **strictement à l'intérieur de la validation croisée** pour éviter tout leakage.
-- **Variables Prédictives (8 features) :**
-  1. `pregnancies` (Nombre de grossesses)
-  2. `glucose` (Glycémie à jeun / test oral, mg/dL)
-  3. `blood_pressure` (Pression artérielle diastolique, mm Hg)
-  4. `skin_thickness` (Épaisseur du pli tricipital, mm)
-  5. `insulin` (Insulinémie à 2h, µU/mL)
-  6. `bmi` (Indice de masse corporelle, kg/m²)
-  7. `diabetes_pedigree` (Score de prédisposition héréditaire)
-  8. `age` (Âge du patient, années)
+- **Traitement :** les zéros de glycémie, pression artérielle, pli cutané, insuline et IMC sont des mesures absentes. Ils sont convertis en manquants, puis imputés par la médiane dans le pipeline d'entraînement.
+- **Variables (8) :** Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, Pedigree, Age.
+- **Explication :** SHAP (TreeExplainer) sur le patient. Le modèle cardiaque EBM n'est pas utilisé pour ce score.
 
-### 1.3 Performances Cliniques
-- **Score ROC-AUC :** $0.842 \pm 0.021$
-- **Brier Score (Calibré) :** $0.148$ (comparé à $0.185$ non-calibré)
-- **Seuil Clinique Optimisé :** $0.38$ (visant une **Sensibilité / Rappel $\ge 90.0\,\%$**)
-- **Spécificité au Seuil :** $68.4\,\%$
-- **Intervalle de Confiance 95 % :** Estimé par 1000 tirages bootstrap non-paramétriques sur le sous-ensemble de test.
+### 1.3 Performances sur le test (154 patients, une seule lecture)
+- **Accuracy :** 76,62 %
+- **ROC-AUC :** 82,17 %
+- **Précision :** 71,43 %
+- **Rappel :** 55,56 %
+- **F1 :** 62,50 %
+- **Seuil de décision :** 0,51 (choisi sur le training, accuracy hors-fold)
+- **Accuracy de validation croisée (training) :** 77,85 %
+- **Intervalle de confiance affiché :** 400 tirages avec un bruit de mesure sur les variables continues du patient.
 
 ---
 

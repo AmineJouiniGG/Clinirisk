@@ -298,32 +298,6 @@ def evaluate_data_leakage_impact(seed: int = 42) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    from ml.data_loader import get_diabetes_dataset, clean_pima_zeros
-
-    print("--- Test Pipeline Diabète avec Calibration ---")
-    df = clean_pima_zeros(get_diabetes_dataset())
-    X = df.drop(columns=["outcome"])
-    y = df["outcome"]
-
-    num_cols = list(X.columns)
-    predictor = CliniriskPredictor(numeric_features=num_cols, target_recall=0.90)
-    predictor.fit(X, y)
-    print("Métriques d'évaluation :", predictor.metrics)
-
-    # Test patient fictif
-    sample_patient = {
-        "pregnancies": 2,
-        "glucose": 165.0,
-        "blood_pressure": 82.0,
-        "skin_thickness": 32.0,
-        "insulin": 190.0,
-        "bmi": 35.4,
-        "diabetes_pedigree": 0.65,
-        "age": 48,
-    }
-    result = predictor.predict_risk(sample_patient)
-    print("\nPrédiction Patient Test :", result)
-
-    print("\n--- Démonstration Scientifique Data Leakage (Heart Dataset) ---")
+    print("--- Démonstration Scientifique Data Leakage (Heart Dataset) ---")
     leakage_study = evaluate_data_leakage_impact()
     print(leakage_study)

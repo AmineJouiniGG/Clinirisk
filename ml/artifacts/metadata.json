@@ -1,37 +1,41 @@
 {
   "diabetes": {
-    "metrics": {
-      "roc_auc": 0.6504,
-      "brier_score_uncalibrated": 0.1703,
-      "brier_score_calibrated": 0.1734,
-      "optimal_threshold": 0.57,
-      "target_recall": 0.9,
-      "achieved_recall": 0.9068,
-      "achieved_specificity": 0.1389,
-      "confusion_matrix": [
-        [
-          5,
-          31
-        ],
-        [
-          11,
-          107
-        ]
-      ],
-      "test_sample_size": 154
-    },
-    "optimal_threshold": 0.5703399009207804,
-    "numeric_features": [
-      "pregnancies",
-      "glucose",
-      "blood_pressure",
-      "skin_thickness",
-      "insulin",
-      "bmi",
-      "diabetes_pedigree",
-      "age"
+    "model_name": "ExtraTrees",
+    "guide_model": "ExtraTrees",
+    "explanation_method": "SHAP TreeExplainer",
+    "dataset": "D9_clean.csv",
+    "source_scripts": [
+      "ml/src/doctorain_reproduction.py",
+      "ml/src/23_amelioration_shap_lime.py"
     ],
-    "categorical_features": []
+    "threshold": 0.51,
+    "cv_accuracy": 77.8515,
+    "metrics": {
+      "Accuracy": 76.62337662337663,
+      "Precision": 71.42857142857143,
+      "Recall": 55.55555555555556,
+      "F1": 62.5,
+      "ROC_AUC": 82.16666666666667,
+      "AUPRC_trapezoid": 68.456813206573,
+      "TN": 88,
+      "FP": 12,
+      "FN": 24,
+      "TP": 30
+    },
+    "numeric_features": [
+      "Pregnancies",
+      "Glucose",
+      "BloodPressure",
+      "SkinThickness",
+      "Insulin",
+      "BMI",
+      "Pedigree",
+      "Age"
+    ],
+    "categorical_features": [],
+    "interactions": [],
+    "n_train": 614,
+    "n_test": 154
   },
   "heart": {
     "metrics": {

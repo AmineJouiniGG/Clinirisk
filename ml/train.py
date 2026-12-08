@@ -1,9 +1,9 @@
 """
 Clinirisk Training & Artifact Serialization Script.
 
-Entraîne les 3 pipelines cliniques (Diabète, Cardiologie, Néphrologie),
-optimise leurs seuils cliniques, calibre leurs probabilités et sauvegarde
-les artefacts prêts pour l'inférence dans ml/artifacts/.
+Entraîne les pipelines Cardiologie (stacking de secours) et Néphrologie.
+Le diabète est entraîné à part, sans modifier ces modèles :
+    python -m ml.diabetes_model
 """
 
 import os
@@ -17,8 +17,6 @@ except ImportError:
     HAS_JOBLIB = False
 
 from ml.data_loader import (
-    get_diabetes_dataset,
-    clean_pima_zeros,
     get_heart_dataset,
     deduplicate_heart_dataset,
     get_ckd_dataset,
@@ -28,26 +26,6 @@ from ml.pipeline import CliniriskPredictor
 
 ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
 ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def train_diabetes_pipeline() -> CliniriskPredictor:
-    """Entraîne et calibre le modèle de Diabète (Pima Indians)."""
-    print("\n[1/3] Entraînement du modèle Diabète (Pima)...")
-    raw_df = get_diabetes_dataset(seed=42)
-    df = clean_pima_zeros(raw_df)
-
-    X = df.drop(columns=["outcome"])
-    y = df["outcome"]
-
-    num_features = list(X.columns)
-    predictor = CliniriskPredictor(numeric_features=num_features, target_recall=0.90)
-    predictor.fit(X, y)
-
-    print(f"  -> ROC-AUC: {predictor.metrics['roc_auc']}")
-    print(f"  -> Brier Score (Calibré): {predictor.metrics['brier_score_calibrated']}")
-    print(f"  -> Seuil Optimal (Rappel >= 90%): {predictor.metrics['optimal_threshold']}")
-    print(f"  -> Rappel Atteint: {predictor.metrics['achieved_recall'] * 100:.1f} %")
-    return predictor
 
 
 def train_heart_pipeline() -> CliniriskPredictor:
@@ -101,18 +79,21 @@ def main():
     print("CLINIRISK - SPRINT ENTRAÎNEMENT & SÉRIALISATION DES MODÈLES")
     print("=" * 65)
 
-    diabetes_pred = train_diabetes_pipeline()
     heart_pred = train_heart_pipeline()
     kidney_pred = train_kidney_pipeline()
 
-    # Sauvegarder les artefacts
+    # Le modèle diabète D9 est écrit par ml.diabetes_model : on conserve sa fiche.
+    metadata = {}
+    meta_file = ARTIFACTS_DIR / "metadata.json"
+    if meta_file.exists():
+        with open(meta_file, "r", encoding="utf-8") as f:
+            metadata = json.load(f)
+
     models = {
-        "diabetes": diabetes_pred,
         "heart": heart_pred,
         "kidney": kidney_pred,
     }
 
-    metadata = {}
     for name, pred in models.items():
         file_path = ARTIFACTS_DIR / f"{name}_predictor.joblib"
         with open(file_path, "wb") as f:
@@ -129,7 +110,6 @@ def main():
             "categorical_features": pred.categorical_features,
         }
 
-    meta_file = ARTIFACTS_DIR / "metadata.json"
     with open(meta_file, "w", encoding="utf-8") as f:
         json.dump(metadata, f, indent=2)
     print(f"\nMétadonnées globales sauvegardées dans : {meta_file}")

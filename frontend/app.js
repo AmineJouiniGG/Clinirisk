@@ -626,7 +626,7 @@ async function seedSlidePatientsCohort() {
     },
     {
       first_name: "Sonia", last_name: "Sassi", age: 48, gender: "F", disease_type: "heart",
-      clinical_data: { trestbps: 140.0, chol: 260.0, thalach: 145.0, oldpeak: 1.5, cp: 1, exang: 1, age: 48 }
+      clinical_data: { resting_bp_s: 140.0, cholesterol: 260.0, max_heart_rate: 145.0, oldpeak: 1.5, chest_pain_type: 2, exercise_angina: 1, ST_slope: 2, fasting_blood_sugar: 0, resting_ecg: 0, age: 48 }
     },
     {
       first_name: "Youssef", last_name: "Gharbi", age: 35, gender: "M", disease_type: "diabetes",
@@ -761,7 +761,38 @@ async function openPatientFiche(patientId) {
     // Donut de score de risque (Rose vibrant)
     const scoreVal = Math.round(patient.risk_score);
     document.getElementById("donut-pct-text").textContent = `${scoreVal} %`;
-    document.getElementById("text-ci-bounds").textContent = `${Math.round(patient.ci_lower)} – ${Math.round(patient.ci_upper)} %`;
+    const fmt1 = (v) => Number(v).toFixed(1).replace(".", ",");
+    document.getElementById("text-ci-bounds").textContent =
+      `${fmt1(patient.ci_lower)} – ${fmt1(patient.ci_upper)} % (score exact : ${fmt1(patient.risk_score)} %)`;
+
+    // Textes dépendant de la pathologie (modèle, titre de l'explication, note par défaut)
+    const isHeart = patient.disease_type === "heart";
+    const modelNames = {
+      heart: "Modèle : EBM (Explainable Boosting Machine), dataset D1",
+      diabetes: "Modèle : DoctorAin D9 (Pima)",
+      kidney: "Modèle : stacking (RF + HistGradientBoosting), calibré",
+    };
+    const modelEl = document.getElementById("text-model-name");
+    const reportedDiabetesModel = patient.disease_type === "diabetes" && patient.shap_summary
+      ? patient.shap_summary.model
+      : "";
+    if (modelEl) modelEl.textContent = reportedDiabetesModel || modelNames[patient.disease_type] || "";
+    const titleEl = document.getElementById("explain-title");
+    if (titleEl) titleEl.textContent = isHeart ? "Pourquoi ce score ? (contributions EBM)" : "Pourquoi ce score ? (SHAP)";
+    const subEl = document.getElementById("explain-subtitle");
+    if (subEl) {
+      const who = patient.gender === "F" ? "cette patiente" : "ce patient";
+      subEl.textContent = isHeart
+        ? `Contribution exacte de chaque mesure au risque de ${who} (log-odds).`
+        : `Contribution de chaque mesure au risque de ${who}.`;
+    }
+    const defaultNotes = {
+      diabetes: "HbA1c à prescrire, contrôle dans 3 mois.",
+      heart: "ECG d'effort et avis cardiologique à programmer.",
+      kidney: "Créatinine et DFG à contrôler dans 3 mois.",
+    };
+    const noteEl = document.getElementById("doctor-note-textarea");
+    if (noteEl) noteEl.value = defaultNotes[patient.disease_type] || "";
 
     // Pilule niveau de risque
     const pillRisk = document.getElementById("pill-risk-level");
@@ -839,23 +870,32 @@ function renderSlideShapBars(patient) {
       const sign = isPositive ? "+" : "";
       
       // Conversion en valeur unitaire normalisée style Slide (+0,31)
-      const formattedImpact = (c.impact_percentage / 50).toFixed(2).replace(".", ",");
-      const signPrefix = c.impact_percentage >= 0 ? `+${formattedImpact}` : `${formattedImpact}`;
+      // EBM : contribution exacte en log-odds ; autres modèles : impact normalisé
+      const rawImpact = (c.contribution_logodds !== undefined && c.contribution_logodds !== null)
+        ? c.contribution_logodds
+        : c.impact_percentage / 50;
+      const formattedImpact = rawImpact.toFixed(2).replace(".", ",");
+      const signPrefix = rawImpact >= 0 ? `+${formattedImpact}` : `${formattedImpact}`;
 
       // Largeur proportionnelle de la barre
-      const barWidth = Math.min(Math.abs(c.impact_percentage) * 3, 100);
+      const barWidth = (c.contribution_logodds !== undefined && c.contribution_logodds !== null)
+        ? Math.min(Math.abs(c.contribution_logodds) * 60, 100)
+        : Math.min(Math.abs(c.impact_percentage) * 3, 100);
 
       // Unités
       let unit = "";
       if (c.feature === "glucose" || c.feature === "bgr") unit = " mg/dL";
       else if (c.feature === "bmi") unit = "";
       else if (c.feature === "age") unit = " ans";
-      else if (c.feature === "blood_pressure" || c.feature === "trestbps" || c.feature === "bp") unit = " mmHg";
+      else if (c.feature === "blood_pressure" || c.feature === "trestbps" || c.feature === "bp" || c.feature === "resting_bp_s") unit = " mmHg";
+      else if (c.feature === "cholesterol") unit = " mg/dL";
+      else if (c.feature === "max_heart_rate") unit = " bpm";
+      else if (c.feature === "oldpeak") unit = " mm";
       else if (c.feature === "insulin") unit = " µU/mL";
 
       return `
         <div class="flex items-center text-xs py-1">
-          <div class="w-48 text-slate-800 font-semibold truncate pr-2">
+          <div class="w-64 shrink-0 text-slate-800 font-semibold leading-snug pr-2" title="${c.label} = ${c.patient_value}${unit}">
             ${c.label} = ${c.patient_value}${unit}
           </div>
           <div class="flex-1 flex items-center">
@@ -873,8 +913,9 @@ function renderSlideShapBars(patient) {
   // Mise à jour de la boîte conseil
   const hintEl = document.getElementById("shap-summary-hint");
   if (hintEl && contributions.length > 0) {
-    const topFactor = contributions[0].label;
-    hintEl.textContent = `La ${topFactor.toLowerCase()} explique l'essentiel du score. Le médecin peut vérifier ces valeurs avant de décider.`;
+    const top = contributions[0];
+    const effect = top.impact_percentage >= 0 ? "fait le plus monter" : "fait le plus baisser";
+    hintEl.textContent = `« ${top.label} » (${top.patient_value}) est le facteur qui ${effect} le score. Le médecin peut vérifier ces valeurs avant de décider.`;
   }
 }
 

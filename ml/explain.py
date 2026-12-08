@@ -32,6 +32,15 @@ FEATURE_LABELS = {
     "cp": "Type d'angor / douleur thoracique",
     "exang": "Angine induite par l'effort",
     "sex": "Sexe biologique",
+    # Cardiologie (modèle EBM, dataset D1)
+    "chest_pain_type": "Type de douleur thoracique",
+    "resting_bp_s": "Tension artérielle au repos",
+    "cholesterol": "Cholestérol sérique",
+    "fasting_blood_sugar": "Glycémie à jeun > 120 mg/dL",
+    "resting_ecg": "ECG de repos",
+    "max_heart_rate": "Fréquence cardiaque maximale",
+    "exercise_angina": "Angine induite par l'effort",
+    "ST_slope": "Pente du segment ST",
     # Néphrologie
     "sc": "Créatinine sérique",
     "hemo": "Taux d'hémoglobine",

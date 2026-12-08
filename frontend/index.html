@@ -479,41 +479,73 @@
                     </div>
                   </div>
 
-                  <!-- ONGLET CŒUR (CLEVELAND) -->
+                  <!-- ONGLET CŒUR (MODÈLE EBM - DATASET D1) -->
                   <div id="fields-heart" class="hidden space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label class="block text-[11px] font-semibold text-slate-600 mb-1">Âge</label>
-                        <input type="number" id="input-age-heart" name="age" min="18" max="120" value="55" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                        <input type="number" id="input-age-heart" name="age" min="18" max="100" value="55" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
                       </div>
                       <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tension repos (trestbps)</label>
-                        <input type="number" name="trestbps" min="60" max="240" value="142" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tension repos (mm Hg, vide = inconnue)</label>
+                        <input type="number" name="resting_bp_s" min="60" max="250" value="142" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
                       </div>
                       <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cholestérol (chol)</label>
-                        <input type="number" name="chol" min="80" max="600" value="265" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cholestérol (mg/dL, vide = inconnu)</label>
+                        <input type="number" name="cholesterol" min="80" max="700" value="265" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
                       </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Douleur thoracique (cp)</label>
-                        <select name="cp" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
-                          <option value="0">0: Angor typique</option>
-                          <option value="1">1: Angor atypique</option>
-                          <option value="2">2: Non angineuse</option>
-                          <option value="3">3: Asymptomatique</option>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Douleur thoracique</label>
+                        <select name="chest_pain_type" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="1">1 : Angor typique</option>
+                          <option value="2">2 : Angor atypique</option>
+                          <option value="3">3 : Non angineuse</option>
+                          <option value="4" selected>4 : Asymptomatique</option>
                         </select>
                       </div>
                       <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fréquence max (thalach)</label>
-                        <input type="number" name="thalach" min="50" max="230" value="138" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fréquence cardiaque max (bpm)</label>
+                        <input type="number" name="max_heart_rate" min="50" max="230" value="138" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
                       </div>
                       <div>
-                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Angine d'effort (exang)</label>
-                        <select name="exang" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
-                          <option value="1">Oui (1)</option>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Angine d'effort</label>
+                        <select name="exercise_angina" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="1" selected>Oui (1)</option>
                           <option value="0">Non (0)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dépression ST (oldpeak, mm)</label>
+                        <input type="number" name="oldpeak" step="0.1" min="-3" max="7" value="1.5" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pente du segment ST</label>
+                        <select name="ST_slope" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="">Inconnue</option>
+                          <option value="1">1 : Ascendante</option>
+                          <option value="2" selected>2 : Plate</option>
+                          <option value="3">3 : Descendante</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">ECG de repos</label>
+                        <select name="resting_ecg" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="0" selected>0 : Normal</option>
+                          <option value="1">1 : Anomalie ST-T</option>
+                          <option value="2">2 : Hypertrophie VG</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Glycémie à jeun &gt; 120 mg/dL</label>
+                        <select name="fasting_blood_sugar" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="0" selected>Non (0)</option>
+                          <option value="1">Oui (1)</option>
                         </select>
                       </div>
                     </div>
@@ -777,8 +809,8 @@
                       <p class="text-xs text-slate-700 font-semibold">
                         Intervalle de confiance à 95 % : <span id="text-ci-bounds" class="font-mono text-slate-900">81 – 92 %</span>
                       </p>
-                      <p class="text-[11px] text-slate-400">
-                        Modèle : stacking (RF + XGBoost + CatBoost)
+                      <p id="text-model-name" class="text-[11px] text-slate-400">
+                        Modèle : stacking (RF + HistGradientBoosting)
                       </p>
                     </div>
                   </div>
@@ -798,7 +830,7 @@
 
                   <!-- Textarea note clinique -->
                   <div>
-                    <textarea id="doctor-note-textarea" rows="3" placeholder="HbA1c à prescrire, contrôle dans 3 mois." class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:ring-2 focus:ring-clinipurple-600">HbA1c à prescrire, contrôle dans 3 mois.</textarea>
+                    <textarea id="doctor-note-textarea" rows="3" placeholder="Note clinique du médecin (examens, suivi)…" class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:ring-2 focus:ring-clinipurple-600"></textarea>
                   </div>
 
                   <!-- Boutons de décision -->
@@ -817,8 +849,8 @@
               <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-5">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <h3 class="text-base font-bold text-slate-900">Pourquoi ce score ? (SHAP)</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Contribution de chaque mesure au risque de cette patiente.</p>
+                    <h3 id="explain-title" class="text-base font-bold text-slate-900">Pourquoi ce score ? (SHAP)</h3>
+                    <p id="explain-subtitle" class="text-xs text-slate-500 mt-0.5">Contribution de chaque mesure au risque de ce patient.</p>
                   </div>
                   <span class="text-[11px] bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium">
                     Explication individuelle
@@ -869,7 +901,7 @@
                   <label class="block text-xs font-semibold text-slate-700 mb-1">Pathologie Ciblée</label>
                   <select id="main-csv-disease" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2.5 border bg-white">
                     <option value="diabetes">Diabète (Pima Indians)</option>
-                    <option value="heart">Cardiologie (Cleveland)</option>
+                    <option value="heart">Cardiologie (EBM – D1)</option>
                     <option value="kidney">Néphrologie (CKD)</option>
                   </select>
                 </div>

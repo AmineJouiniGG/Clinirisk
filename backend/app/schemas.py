@@ -40,19 +40,25 @@ class DiabetesInput(BaseModel):
 
 
 class HeartInput(BaseModel):
-    age: int = Field(default=55, ge=18, le=120)
+    """Variables du modèle EBM cardiaque (ml/heart_model.py, dataset D1). None = non mesuré."""
+    age: int = Field(default=55, ge=18, le=100)
     sex: int = Field(default=1, ge=0, le=1, description="1 = Homme, 0 = Femme")
-    cp: int = Field(..., ge=0, le=3, description="Type douleur thoracique (0 à 3)")
-    trestbps: float = Field(..., ge=60.0, le=260.0, description="Tension artérielle au repos")
-    chol: float = Field(..., ge=80.0, le=600.0, description="Cholestérol sérique (mg/dL)")
-    fbs: int = Field(default=0, ge=0, le=1, description="Glycémie à jeun > 120 mg/dL")
-    restecg: int = Field(default=0, ge=0, le=2, description="Résultats ECG")
-    thalach: float = Field(..., ge=40.0, le=240.0, description="Fréquence cardiaque max")
-    exang: int = Field(default=0, ge=0, le=1, description="Angine d'effort (1=Oui, 0=Non)")
-    oldpeak: float = Field(default=0.0, ge=0.0, le=10.0, description="Dépression ST")
-    slope: int = Field(default=1, ge=0, le=2)
-    ca: int = Field(default=0, ge=0, le=3, description="Vaisseaux colorés")
-    thal: int = Field(default=2, ge=1, le=3)
+    chest_pain_type: int = Field(..., ge=1, le=4, description="1 angor typique, 2 atypique, 3 non angineuse, 4 asymptomatique")
+    resting_bp_s: Optional[float] = Field(default=None, ge=60.0, le=250.0, description="Tension artérielle au repos (mm Hg)")
+    cholesterol: Optional[float] = Field(default=None, ge=80.0, le=700.0, description="Cholestérol sérique (mg/dL)")
+    fasting_blood_sugar: Optional[int] = Field(default=0, ge=0, le=1, description="Glycémie à jeun > 120 mg/dL")
+    resting_ecg: Optional[int] = Field(default=0, ge=0, le=2, description="0 normal, 1 anomalie ST-T, 2 HVG")
+    max_heart_rate: float = Field(..., ge=50.0, le=230.0, description="Fréquence cardiaque max (bpm)")
+    exercise_angina: Optional[int] = Field(default=0, ge=0, le=1, description="Angine d'effort (1=Oui, 0=Non)")
+    oldpeak: Optional[float] = Field(default=0.0, ge=-3.0, le=7.0, description="Dépression ST (mm)")
+    ST_slope: Optional[int] = Field(default=None, ge=1, le=3, description="1 ascendante, 2 plate, 3 descendante")
+
+    @field_validator("*", mode="before")
+    def empty_to_none(cls, v, info):
+        # Champ vide -> inconnu ; 0 sur cholestérol / tension / pente ST = non mesuré (convention D1)
+        if v == "" or (v == 0 and info.field_name in ("cholesterol", "resting_bp_s", "ST_slope")):
+            return None
+        return v
 
 
 class KidneyInput(BaseModel):
