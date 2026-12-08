@@ -91,13 +91,18 @@ python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 
 - **Application Web Soignant :** [http://localhost:8000/](http://localhost:8000/)  
 - **Documentation Interactive Swagger :** [http://localhost:8000/docs](http://localhost:8000/docs)  
-- **Compte Démonstration :**  
-  - Utilisateur : `dr_amine`  
-  - Mot de passe : `Clinirisk2026!`
+- **Compte démonstration :** désactivé par défaut. Pour l'activer en développement local,
+  définissez `DEMO_ADMIN_USERNAME` et `DEMO_ADMIN_PASSWORD` dans votre environnement.
+  Ces variables ne doivent pas être utilisées en production.
 
 ### Option B : Déploiement Conteneurisé via Docker Compose
 
+Copiez le modèle de configuration local, puis remplacez ses valeurs de
+remplacement par des identifiants PostgreSQL et une clé JWT propres à votre
+environnement. Ne versionnez jamais le fichier `.env`.
+
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -118,6 +123,8 @@ docker compose up --build
 | `POST` | `/api/patients/import` | Import CSV en masse avec contrôle qualité auto | Soignant authentifié |
 | `GET` | `/api/analytics/audit` | Registre d'audit médico-légal (INPDP) | Soignant authentifié |
 | `GET` | `/api/analytics/data-leakage-benchmark` | Comparaison chiffrée avec vs sans fuite | Soignant authentifié |
+| `GET` | `/api/ckd/readiness` | État du modèle de recherche CKD | Public |
+| `POST` | `/api/ckd/predictions` | Prédiction CKD expérimentale à partir de 24 prédicteurs | Soignant authentifié |
 | `GET` | `/health` | Contrôle d'état et mentions légales | Public |
 
 ---
@@ -128,3 +135,30 @@ docker compose up --build
 2. **Critique Scientifique du Dataset Heart (1025 lignes) :** Montrez l'onglet "Audit & Anti-Leakage" dans l'application. Expliquez que sans déduplication, l'accuracy de 98 % est une illusion due au sur-apprentissage de doublons. Votre équipe a corrigé cette anomalie.
 3. **Probabilité Calibrée & Intervalle de Confiance :** Démontrez que le score de 87.4 % est calculé dynamiquement avec sa marge d'erreur `[81.8 % – 92.3 %]` via 1000 tirages bootstrap non-paramétriques.
 4. **Explicabilité SHAP :** Montrez le graphique horizontal vert/rouge qui détaille immédiatement au médecin pourquoi l'algorithme tire la sonnette d'alarme.
+
+---
+
+## 6. Module de recherche CKD (D12)
+
+Le workflow de recherche documenté dans [`ml/ckd_research/`](ml/ckd_research/)
+utilise le dataset public de 400 observations (24 prédicteurs et une classe),
+un prétraitement sans fuite, une comparaison de cinq modèles, du stacking et
+des explications SHAP.
+
+L'application fournit une page **CKD Research** indépendante qui recueille les
+24 prédicteurs et appelle `POST /api/ckd/predictions` avec authentification.
+`GET /api/ckd/readiness` indique si le modèle est prêt. Ce parcours de recherche
+ne persiste pas les prédictions et ne remplace pas le parcours rénal historique
+`/api/patients`; les parcours diabète et cœur restent distincts. Le résultat
+est expérimental et ne constitue pas un diagnostic médical.
+
+Le binaire du modèle n'est pas versionné. Pour Docker, provisionnez
+`ml/artifacts/ckd_research/ckd_logistic_regression_v1.joblib` depuis une source
+autorisée; Compose le monte en lecture seule. Le manifeste versionné
+[`manifest-v1.json`](ml/artifacts/ckd_research/manifest-v1.json) décrit le
+schéma et le SHA-256 attendu. Consultez
+[`ml/ckd_research/README.md`](ml/ckd_research/README.md) pour la vérification
+de l'artefact, l'installation, la reproduction de l'évaluation et les limites.
+La provenance du dataset et les résultats sont consignés dans
+[`dataset_selection.md`](ml/ckd_research/reports/dataset_selection.md) et
+[`results.md`](ml/ckd_research/reports/results.md).
