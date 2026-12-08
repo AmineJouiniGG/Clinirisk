@@ -1,0 +1,72 @@
+{
+  "manifest_version": 1,
+  "model_name": "Logistic Regression",
+  "model_version": "ckd-uci336-logistic-regression-v1",
+  "schema_version": "ckd-uci-24-v1",
+  "model_format": "scikit-learn-pipeline-joblib",
+  "artifact_file": "ckd_logistic_regression_v1.joblib",
+  "artifact_sha256": "8905e163d80beb4124c37c8ac39b85574169192a6ff72f8eb38b1ba85e5a4fb8",
+  "feature_names": [
+    "age",
+    "bp",
+    "bgr",
+    "bu",
+    "sc",
+    "sod",
+    "pot",
+    "hemo",
+    "pcv",
+    "wbcc",
+    "rbcc",
+    "sg",
+    "al",
+    "su",
+    "rbc",
+    "pc",
+    "pcc",
+    "ba",
+    "htn",
+    "dm",
+    "cad",
+    "appet",
+    "pe",
+    "ane"
+  ],
+  "positive_class": {
+    "name": "ckd",
+    "label": 1
+  },
+  "classes": [
+    0,
+    1
+  ],
+  "compatible_runtimes": {
+    "3.11": {
+      "python": "3.11",
+      "packages": {
+        "joblib": "1.6.0",
+        "numpy": "2.2.6",
+        "pandas": "2.3.3",
+        "scikit-learn": "1.7.2",
+        "scipy": "1.17.1",
+        "threadpoolctl": "3.8.0"
+      }
+    },
+    "3.12": {
+      "python": "3.12",
+      "packages": {
+        "joblib": "1.6.0",
+        "numpy": "2.2.6",
+        "pandas": "2.3.3",
+        "scikit-learn": "1.7.2",
+        "scipy": "1.18.1",
+        "threadpoolctl": "3.8.0"
+      }
+    }
+  },
+  "training": {
+    "dataset_sha256": "0eeea8d17f5ad8792d854999d6ddf1602ec4e116616f6ccdfdaef0ba8109e694",
+    "run_id": "ckd_verification_20261206_1357",
+    "source_commit": "1cdfae88bfb9ed37c428d17ceaf2a9a7ebdfb5ac"
+  }
+}

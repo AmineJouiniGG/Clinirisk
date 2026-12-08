@@ -3,17 +3,40 @@
  */
 
 const API_BASE = "/api";
+const CKD_RESEARCH_FIELDS = [
+  "age", "bp", "bgr", "bu", "sc", "sod", "pot", "hemo", "pcv", "wbcc",
+  "rbcc", "sg", "al", "su", "rbc", "pc", "pcc", "ba", "htn", "dm",
+  "cad", "appet", "pe", "ane",
+];
+const CKD_RESEARCH_NUMERIC_FIELDS = new Set([
+  "age", "bp", "bgr", "bu", "sc", "sod", "pot", "hemo", "pcv", "wbcc",
+  "rbcc", "sg", "al", "su",
+]);
+const CKD_RESEARCH_INTEGER_FIELDS = new Set(["age", "al", "su"]);
 let currentToken = localStorage.getItem("clinirisk_token") || null;
 let currentUser = JSON.parse(localStorage.getItem("clinirisk_user") || "null");
 let currentSelectedDisease = "diabetes";
 let currentActivePatient = null;
 let donutChartInstance = null;
+let ckdResearchModelReady = false;
 
 // =====================================================================
 // Initialisation au chargement de la page
 // =====================================================================
 document.addEventListener("DOMContentLoaded", () => {
   checkAuthState();
+  const form = document.getElementById("ckd-research-form");
+  form?.querySelectorAll("input, select").forEach((field) => {
+    field.addEventListener("input", () => field.setCustomValidity(""));
+    field.addEventListener("change", () => field.setCustomValidity(""));
+  });
+  form?.addEventListener("reset", () => {
+    window.setTimeout(() => {
+      form.querySelectorAll("input, select").forEach((field) => field.setCustomValidity(""));
+      document.getElementById("ckd-research-result")?.classList.add("hidden");
+      clearCKDResearchMessage();
+    }, 0);
+  });
 });
 
 // =====================================================================
@@ -44,6 +67,10 @@ function checkAuthState() {
     const shapBars = document.getElementById("shap-bars-container");
     if (shapBars) shapBars.innerHTML = "";
     currentActivePatient = null;
+    document.getElementById("ckd-research-form")?.reset();
+    document.getElementById("ckd-research-result")?.classList.add("hidden");
+    clearCKDResearchMessage();
+    renderCKDResearchReadiness("unavailable", "Connectez-vous pour accéder au formulaire de recherche.");
 
     // 3. Réinitialiser le formulaire d'auth sur "connexion"
     switchAuthSlide("connexion");
@@ -68,7 +95,7 @@ function checkAuthState() {
 // Navigation et Gestion des Vues (URL dynamique comme dans les slides)
 // =====================================================================
 function navigate(viewName) {
-  const views = ["dashboard", "new-patient", "patient-detail", "import-csv", "leakage-benchmark"];
+  const views = ["dashboard", "new-patient", "ckd-research", "patient-detail", "import-csv", "leakage-benchmark"];
   views.forEach((v) => {
     const el = document.getElementById(`view-${v}`);
     if (el) el.classList.add("hidden");
@@ -92,6 +119,239 @@ function navigate(viewName) {
 
   if (viewName === "dashboard") loadDashboardPatients();
   if (viewName === "leakage-benchmark") loadAuditLogs();
+  if (viewName === "ckd-research") loadCKDResearchReadiness();
+}
+
+function renderCKDResearchReadiness(state, message = "") {
+  const badge = document.getElementById("ckd-research-readiness");
+  const messageEl = document.getElementById("ckd-research-readiness-message");
+  const submitButton = document.getElementById("btn-submit-ckd-research");
+  const labels = {
+    loading: ["Vérification du modèle…", "bg-slate-100 text-slate-700", "bg-slate-400"],
+    ready: ["Modèle prêt", "bg-emerald-50 text-emerald-800", "bg-emerald-500"],
+    unavailable: ["Modèle indisponible", "bg-rose-50 text-rose-800", "bg-rose-500"],
+    incompatible: ["Modèle incompatible", "bg-amber-50 text-amber-900", "bg-amber-500"],
+  };
+  const [label, badgeClasses, dotClass] = labels[state] || labels.unavailable;
+
+  ckdResearchModelReady = state === "ready";
+  if (submitButton) submitButton.disabled = !ckdResearchModelReady;
+  if (badge) {
+    badge.className = `inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${badgeClasses}`;
+    badge.replaceChildren();
+    const dot = document.createElement("span");
+    dot.className = `h-2 w-2 rounded-full ${dotClass}`;
+    dot.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    text.textContent = label;
+    badge.append(dot, text);
+  }
+  if (messageEl) {
+    messageEl.textContent = message;
+    messageEl.classList.toggle("hidden", !message);
+    messageEl.className = message
+      ? "text-sm text-slate-600"
+      : "hidden text-sm text-slate-600";
+  }
+}
+
+async function loadCKDResearchReadiness() {
+  renderCKDResearchReadiness("loading");
+  try {
+    const response = await fetch(`${API_BASE}/ckd/readiness`);
+    if (!response.ok) {
+      throw new Error(`L'état du modèle n'est pas disponible (HTTP ${response.status}).`);
+    }
+
+    const data = await response.json();
+    if (data.status === "ready" && data.ready === true) {
+      renderCKDResearchReadiness("ready", "Le modèle de recherche est disponible.");
+      return;
+    }
+    if (data.status === "incompatible") {
+      renderCKDResearchReadiness("incompatible", "Le modèle ou son manifeste n'est pas compatible avec ce serveur.");
+      return;
+    }
+    renderCKDResearchReadiness("unavailable", "Le modèle de recherche n'est pas chargé. La prédiction est désactivée.");
+  } catch (error) {
+    renderCKDResearchReadiness(
+      "unavailable",
+      error instanceof TypeError
+        ? "Impossible de joindre le serveur pour vérifier le modèle."
+        : error.message,
+    );
+  }
+}
+
+function clearCKDResearchMessage() {
+  const message = document.getElementById("ckd-research-form-error");
+  if (!message) return;
+  message.textContent = "";
+  message.classList.add("hidden");
+}
+
+function getCKDResearchFeatures(form) {
+  if (!form) {
+    throw new Error("Le formulaire CKD Research est introuvable.");
+  }
+  if (!form.reportValidity()) return null;
+
+  const features = {};
+  for (const name of CKD_RESEARCH_FIELDS) {
+    const field = form.elements.namedItem(name);
+    if (!field) {
+      throw new Error(`Le champ requis « ${name} » est absent du formulaire.`);
+    }
+
+    if (!CKD_RESEARCH_NUMERIC_FIELDS.has(name)) {
+      features[name] = field.value;
+      continue;
+    }
+
+    const value = field instanceof HTMLSelectElement
+      ? Number(field.value)
+      : field.valueAsNumber;
+    const invalidInteger = CKD_RESEARCH_INTEGER_FIELDS.has(name) && !Number.isInteger(value);
+    const invalidPositiveNumber = !CKD_RESEARCH_INTEGER_FIELDS.has(name) && (!Number.isFinite(value) || value <= 0);
+    if (!Number.isFinite(value) || invalidInteger || invalidPositiveNumber) {
+      field.setCustomValidity(
+        CKD_RESEARCH_INTEGER_FIELDS.has(name)
+          ? "Saisissez un nombre entier valide."
+          : "Saisissez un nombre fini supérieur à zéro.",
+      );
+      field.reportValidity();
+      return null;
+    }
+    features[name] = value;
+  }
+  return features;
+}
+
+function getCKDResearchAPIError(detail, fallback) {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => item?.msg)
+      .filter((message) => typeof message === "string");
+    if (messages.length) return messages.join(" ");
+  }
+  if (detail && typeof detail === "object") {
+    if (typeof detail.message === "string") return detail.message;
+    if (typeof detail.code === "string") return detail.code;
+  }
+  return fallback;
+}
+
+async function submitCKDResearchPrediction(event) {
+  event.preventDefault();
+  if (!currentToken) {
+    checkAuthState();
+    return;
+  }
+  if (!ckdResearchModelReady) {
+    showCKDResearchMessage("La prédiction est désactivée tant que le modèle n'est pas prêt.");
+    return;
+  }
+
+  const form = document.getElementById("ckd-research-form");
+  const submitButton = document.getElementById("btn-submit-ckd-research");
+  let features;
+  try {
+    features = getCKDResearchFeatures(form);
+  } catch (error) {
+    showCKDResearchMessage(error.message);
+    return;
+  }
+  if (!features) return;
+
+  clearCKDResearchMessage();
+  document.getElementById("ckd-research-result")?.classList.add("hidden");
+  submitButton.disabled = true;
+  submitButton.textContent = "Calcul en cours…";
+
+  try {
+    const response = await fetch(`${API_BASE}/ckd/predictions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${currentToken}`,
+      },
+      body: JSON.stringify({ features }),
+    });
+
+    let data;
+    try {
+      data = await response.json();
+    } catch (error) {
+      throw new Error("Le serveur a retourné une réponse illisible.");
+    }
+
+    if (response.status === 401) {
+      logout();
+      showToast("Votre session a expiré. Reconnectez-vous pour continuer.", "danger");
+      return;
+    }
+    if (response.status === 403) {
+      throw new Error("Votre compte n'est pas autorisé à effectuer cette requête.");
+    }
+    if (response.status === 422) {
+      throw new Error(getCKDResearchAPIError(data.detail, "Les valeurs saisies ne respectent pas le schéma CKD."));
+    }
+    if (response.status === 503) {
+      renderCKDResearchReadiness("unavailable", "Le modèle de recherche est actuellement indisponible ou incompatible.");
+      throw new Error("Le modèle CKD Research n'est pas disponible. Réessayez après vérification de son état.");
+    }
+    if (response.status >= 500) {
+      throw new Error("Le serveur n'a pas pu effectuer la prédiction. Réessayez plus tard.");
+    }
+    if (!response.ok) {
+      throw new Error(getCKDResearchAPIError(data.detail, `La requête a échoué (HTTP ${response.status}).`));
+    }
+
+    if (
+      !data
+      || typeof data !== "object"
+      || !["ckd", "notckd"].includes(data.predicted_class)
+      || !Number.isFinite(data.ckd_probability)
+      || data.ckd_probability < 0
+      || data.ckd_probability > 1
+      || typeof data.model_name !== "string"
+      || typeof data.model_version !== "string"
+      || typeof data.schema_version !== "string"
+      || typeof data.disclaimer !== "string"
+    ) {
+      throw new Error("La réponse du serveur ne correspond pas au schéma CKD Research.");
+    }
+    renderCKDResearchResult(data);
+  } catch (error) {
+    showCKDResearchMessage(
+      error instanceof TypeError
+        ? "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez."
+        : error.message,
+    );
+  } finally {
+    submitButton.disabled = !ckdResearchModelReady;
+    submitButton.textContent = "Calculer la prédiction de recherche";
+  }
+}
+
+function renderCKDResearchResult(data) {
+  document.getElementById("ckd-result-class").textContent = data.predicted_class;
+  document.getElementById("ckd-result-probability").textContent =
+    new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 2 })
+      .format(data.ckd_probability);
+  document.getElementById("ckd-result-model").textContent = data.model_name;
+  document.getElementById("ckd-result-model-version").textContent = data.model_version;
+  document.getElementById("ckd-result-schema-version").textContent = data.schema_version;
+  document.getElementById("ckd-result-disclaimer").textContent = data.disclaimer;
+  document.getElementById("ckd-research-result").classList.remove("hidden");
+}
+
+function showCKDResearchMessage(message) {
+  const element = document.getElementById("ckd-research-form-error");
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("hidden");
 }
 
 // =====================================================================

@@ -39,7 +39,8 @@ Thumbs.db
 
 # Environment & Secrets
 .env
-.env.local
+.env.*
+!.env.example
 
 # ML Large Artifacts (optionnel si non versionné)
 *.joblib
