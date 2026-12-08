@@ -1,0 +1,11 @@
+torch
+torchvision
+pillow
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+kagglehub
+xgboost
+grad-cam

@@ -1,16 +1,17 @@
 import os
-from pathlib import Path
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend.app.config import settings
-from backend.app.database import engine, Base, SessionLocal
+from backend.app.database import Base, SessionLocal, engine
 from backend.app.models import User
+from backend.app.routers import analytics, auth, patients, skin_cancer
 from backend.app.security import hash_password
-from backend.app.routers import auth, patients, analytics
 from backend.app.services.ml_service import ml_engine
 
 
@@ -96,6 +97,7 @@ async def add_security_headers(request: Request, call_next):
 app.include_router(auth.router, prefix=settings.API_PREFIX)
 app.include_router(patients.router, prefix=settings.API_PREFIX)
 app.include_router(analytics.router, prefix=settings.API_PREFIX)
+app.include_router(skin_cancer.router, prefix=settings.API_PREFIX)
 
 
 @app.get("/health", tags=["Système"])

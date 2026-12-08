@@ -7,6 +7,7 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv-catboost/
 ENV/
 build/
 develop-eggs/
@@ -49,3 +50,13 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# HAM10000 raw and processed data
+data/raw/
+data/processed/
+/ml/skin_cancer/artifacts/
+/reports/skin_cancer/
+*.zip
+*.jpg
+*.jpeg
+*.png

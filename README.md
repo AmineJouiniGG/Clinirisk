@@ -5,6 +5,20 @@
 > Il ne constitue en aucun cas un dispositif médical certifié et ne saurait se substituer au jugement diagnostique d'un médecin diplômé.  
 > Conformément à la législation tunisienne sur la protection des données personnelles, **aucune donnée médicale réelle non anonymisée n'est traitée**. Le système utilise exclusivement des benchmarks de recherche ouverts et des dossiers patients fictifs.
 
+## Skin Lesion Module
+
+The repository also includes a separate HAM10000 dermoscopic-image pipeline:
+
+- Project plan: `PROJECT_PLAN.md`
+- Dataset comparison: `DATASET_COMPARISON.md`
+- Module documentation: `ml/skin_cancer/README.md`
+- Configuration: `config/skin_cancer.json`
+- Data directory: `data/README.md`
+- Tests: `tests/test_skin_cancer.py`
+
+Run the module through `py -m ml.skin_cancer.main`. Kaggle credentials are required for
+dataset download. No skin-lesion model is presented as clinically validated.
+
 ---
 
 ## 1. Objectifs & Démarche Scientifique Rigoureuse
