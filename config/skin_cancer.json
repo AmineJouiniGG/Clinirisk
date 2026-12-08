@@ -1,0 +1,20 @@
+{
+  "seed": 42,
+  "image_size": 224,
+  "batch_size": 32,
+  "epochs": 5,
+  "learning_rate": 0.001,
+  "freeze_backbone": true,
+  "class_weighting": "inverse_frequency",
+  "sampling_strategy": "none",
+  "train_fraction": 0.70,
+  "validation_fraction": 0.15,
+  "test_fraction": 0.15,
+  "base_model": "resnet18",
+  "num_workers": 0,
+  "raw_data_dir": "data/raw/ham10000",
+  "processed_data_dir": "data/processed/ham10000",
+  "artifacts_dir": "ml/skin_cancer/artifacts",
+  "results_dir": "reports/skin_cancer/results",
+  "figures_dir": "reports/skin_cancer/figures"
+}

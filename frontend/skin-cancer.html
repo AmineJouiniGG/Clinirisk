@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Interface de recherche pour les images de lésions cutanées HAM10000.">
+  <title>Analyse cutanée | Clinirisk</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      color: #172033;
+      background: #f5f3f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --purple: #54258a;
+      --purple-dark: #401b70;
+      --pink: #d94f91;
+      --muted: #788398;
+      --line: #e8eaf0;
+      --surface: #fff;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; }
+    button, input { font: inherit; }
+    a { color: inherit; text-decoration: none; }
+
+    .page-shell { width: min(1240px, calc(100% - 48px)); margin: 34px auto 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      place-items: center;
+      border-radius: 15px;
+      color: white;
+      background: linear-gradient(145deg, #8540bc, #54258a);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+    .eyebrow { margin: 0 0 4px; color: var(--purple); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; color: #111827; font-size: clamp(22px, 3vw, 29px); letter-spacing: -.04em; }
+    .subtitle { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .topbar-actions { display: flex; align-items: center; gap: 12px; }
+    .prototype-tag, .back-link { padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: white; font-size: 12px; }
+    .prototype-tag { color: var(--purple); font-weight: 700; }
+    .back-link { color: #596579; }
+    .back-link:hover { border-color: #c9b8dc; color: var(--purple); }
+
+    .workspace { display: grid; grid-template-columns: minmax(330px, .84fr) minmax(480px, 1.16fr); align-items: start; gap: 22px; }
+    .column { display: grid; gap: 20px; }
+    .card { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 19px; background: var(--surface); box-shadow: 0 2px 6px rgb(34 24 54 / 3%); }
+    .card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .card-heading h2 { margin: 0; color: #182133; font-size: 16px; letter-spacing: -.02em; }
+    .card-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .step-tag { color: #9aa3b2; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+
+    .preview-frame {
+      display: grid;
+      min-height: 220px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px dashed #d8d2e3;
+      border-radius: 14px;
+      background: #faf9fc;
+    }
+    .preview-empty { display: grid; justify-items: center; gap: 10px; padding: 24px; color: var(--muted); text-align: center; }
+    .preview-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 15px; color: var(--purple); background: #f0e9f8; font-size: 22px; }
+    .preview-empty strong { color: #39445a; font-size: 13px; }
+    .preview-empty span { max-width: 260px; font-size: 11px; line-height: 1.55; }
+    .image-preview { display: block; width: 100%; max-height: 340px; object-fit: contain; background: #f8f7fa; }
+    .file-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+    .file-input-wrap { min-width: 0; }
+    .file-label { display: block; margin-bottom: 6px; color: #3c4659; font-size: 12px; font-weight: 700; }
+    input[type="file"] { display: block; width: 100%; max-width: 100%; color: #687286; font-size: 11px; }
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      padding: 9px 12px;
+      border: 1px solid #ded5eb;
+      border-radius: 9px;
+      color: var(--purple);
+      background: #faf8fc;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .file-hint { margin: 6px 0 0; color: #929bac; font-size: 10px; }
+    .primary-button {
+      flex: 0 0 auto;
+      padding: 11px 16px;
+      border: 0;
+      border-radius: 10px;
+      color: white;
+      background: var(--purple);
+      font-size: 12px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: background .15s ease, transform .15s ease;
+    }
+    .primary-button:hover:not(:disabled) { transform: translateY(-1px); background: var(--purple-dark); }
+    .primary-button:disabled { opacity: .55; cursor: not-allowed; }
+    .status { min-height: 18px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+    .status[data-state="error"] { color: #a53d36; }
+    .status[data-state="success"] { color: #287353; }
+
+    .score-layout { display: flex; align-items: center; gap: 20px; }
+    .score-ring {
+      --score: 0%;
+      display: grid;
+      width: 112px;
+      height: 112px;
+      flex: 0 0 112px;
+      place-items: center;
+      border-radius: 50%;
+      background: conic-gradient(var(--pink) 0 var(--score), #f0edf4 var(--score) 100%);
+    }
+    .score-ring-inner { display: grid; width: 86px; height: 86px; align-content: center; justify-items: center; border-radius: 50%; background: white; }
+    .score-value { color: #172033; font-size: 24px; font-weight: 800; letter-spacing: -.05em; }
+    .score-caption { margin-top: 2px; color: #9aa3b2; font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .score-summary { min-width: 0; }
+    .score-summary h3 { margin: 0 0 7px; color: #1b2537; font-size: 15px; }
+    .class-pill { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; color: white; background: var(--purple); font-size: 11px; font-weight: 750; }
+    .score-summary p { margin: 8px 0 0; color: #69758a; font-size: 11px; line-height: 1.55; }
+    .model-meta { color: #8b95a5 !important; }
+    .placeholder-copy { color: #8892a3; font-size: 12px; line-height: 1.6; }
+
+    .notice-card { border-color: #f0e1cf; background: #fffaf3; }
+    .notice-title { display: flex; align-items: center; gap: 9px; margin: 0 0 9px; color: #784b26; font-size: 13px; font-weight: 800; }
+    .notice-title span { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 8px; background: #ffefd9; }
+    .notice-copy { margin: 0; color: #795b3e; font-size: 11px; line-height: 1.65; }
+
+    .scores-card { min-height: 470px; }
+    .scores-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 17px; border-bottom: 1px solid #edf0f4; }
+    .scores-header h2 { margin: 0; color: #182133; font-size: 17px; letter-spacing: -.025em; }
+    .scores-header p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .model-chip { flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; color: #657187; background: #f2f4f8; font-size: 10px; font-weight: 700; }
+    .scores-empty { display: grid; min-height: 270px; place-items: center; color: #929bac; font-size: 12px; text-align: center; }
+    .scores-list { display: grid; gap: 19px; padding: 24px 0 21px; }
+    .score-row { display: grid; grid-template-columns: minmax(138px, 185px) minmax(60px, 1fr) 52px; align-items: center; gap: 13px; }
+    .class-label { min-width: 0; color: #364155; font-size: 11px; line-height: 1.35; }
+    .class-label strong { display: block; color: #202b3e; font-size: 11px; }
+    .class-label span { display: block; overflow: hidden; color: #929bac; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { height: 11px; overflow: hidden; border-radius: 999px; background: #f1f3f7; }
+    .bar-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: #8051aa; transition: width .4s ease; }
+    .score-row--top .bar-fill { background: var(--pink); }
+    .score-row--top .class-label strong { color: var(--purple); }
+    .score-value-small { color: #6f7a8e; font-size: 11px; font-weight: 750; text-align: right; }
+    .score-row--top .score-value-small { color: var(--pink); }
+    .legend { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 15px; border-top: 1px solid #edf0f4; color: #818b9d; font-size: 10px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--pink); }
+    .legend-dot.secondary { background: #8051aa; }
+    .score-disclaimer { margin: 18px 0 0; padding: 13px 14px; border: 1px solid #f4e3bf; border-radius: 12px; color: #795b3e; background: #fffaf0; font-size: 10px; line-height: 1.6; }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .scores-card { min-height: 0; }
+      .scores-empty { min-height: 170px; }
+    }
+    @media (max-width: 560px) {
+      .page-shell { width: min(100% - 28px, 560px); margin-top: 20px; }
+      .topbar { align-items: flex-start; }
+      .topbar-actions { flex-direction: column-reverse; align-items: flex-end; gap: 7px; }
+      .prototype-tag, .back-link { padding: 8px 10px; font-size: 10px; }
+      .brand-mark { width: 42px; height: 42px; flex-basis: 42px; }
+      .card { padding: 18px; border-radius: 16px; }
+      .file-row { align-items: stretch; flex-direction: column; }
+      .primary-button { width: 100%; }
+      .score-layout { gap: 14px; }
+      .score-ring { width: 96px; height: 96px; flex-basis: 96px; }
+      .score-ring-inner { width: 74px; height: 74px; }
+      .score-value { font-size: 21px; }
+      .score-row { grid-template-columns: minmax(110px, 1fr) minmax(50px, 1.1fr) 48px; gap: 9px; }
+      .class-label strong { font-size: 10px; }
+      .class-label span { font-size: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CR</div>
+        <div>
+          <p class="eyebrow">Clinirisk · recherche dermatologique</p>
+          <h1>Analyse d’une lésion cutanée</h1>
+          <p class="subtitle">Classification expérimentale sur les catégories HAM10000</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="prototype-tag">Prototype académique</span>
+        <a class="back-link" href="/">← Retour à Clinirisk</a>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="column">
+        <section class="card" aria-labelledby="upload-heading">
+          <div class="card-heading">
+            <div>
+              <h2 id="upload-heading">Image à analyser</h2>
+              <p>Choisissez une image autorisée pour afficher les scores expérimentaux.</p>
+            </div>
+            <span class="step-tag">01 / IMAGE</span>
+          </div>
+
+          <form id="prediction-form">
+            <div class="preview-frame">
+              <div id="preview-empty" class="preview-empty">
+                <span class="preview-icon" aria-hidden="true">＋</span>
+                <strong>Aucune image sélectionnée</strong>
+                <span>Une image nette aide à visualiser l’entrée fournie au modèle.</span>
+              </div>
+              <img id="image-preview" class="image-preview" alt="Aperçu de l’image sélectionnée" hidden>
+            </div>
+            <div class="file-row">
+              <div class="file-input-wrap">
+                <label class="file-label" for="lesion-image">Fichier image</label>
+                <input id="lesion-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required>
+                <p class="file-hint">JPEG, PNG ou WebP · 10 Mio maximum</p>
+              </div>
+              <button id="submit-button" class="primary-button" type="submit" disabled>
+                Analyser l’image
+              </button>
+            </div>
+          </form>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-labelledby="score-heading">
+          <div class="card-heading">
+            <div>
+              <h2 id="score-heading">Score du modèle</h2>
+              <p>Valeur la plus élevée parmi les catégories affichées.</p>
+            </div>
+            <span class="step-tag">02 / SORTIE</span>
+          </div>
+          <div id="score-placeholder" class="placeholder-copy">
+            Les scores apparaîtront ici après l’analyse de l’image.
+          </div>
+          <div id="score-result" class="score-layout" aria-live="polite" hidden>
+            <div id="score-ring" class="score-ring" role="img" aria-label="Score du modèle">
+              <div class="score-ring-inner">
+                <span id="top-score" class="score-value">—</span>
+                <span class="score-caption">score*</span>
+              </div>
+            </div>
+            <div class="score-summary">
+              <h3 id="top-class">—</h3>
+              <span id="top-class-pill" class="class-pill">Classe HAM10000</span>
+              <p id="top-class-description"></p>
+              <p id="model-name" class="model-meta"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card notice-card" aria-labelledby="notice-heading">
+          <h2 id="notice-heading" class="notice-title"><span aria-hidden="true">!</span> Prudence d’interprétation</h2>
+          <p class="notice-copy">
+            Le modèle fournit des scores expérimentaux, non calibrés. Il ne pose pas de diagnostic
+            et ne remplace jamais l’évaluation d’un professionnel de santé.
+          </p>
+        </section>
+      </div>
+
+      <section class="card scores-card" aria-labelledby="scores-heading">
+        <div class="scores-header">
+          <div>
+            <h2 id="scores-heading">Scores par catégorie</h2>
+            <p>Répartition de la sortie du modèle sur les sept classes du jeu de données.</p>
+          </div>
+          <span class="model-chip">Analyse individuelle</span>
+        </div>
+        <p id="scores-empty" class="scores-empty">
+          Sélectionnez une image puis lancez l’analyse pour afficher les scores.
+        </p>
+        <div id="scores" class="scores-list" aria-live="polite" hidden></div>
+        <div class="legend" aria-label="Légende des scores">
+          <span class="legend-item"><span class="legend-dot"></span>Score le plus élevé</span>
+          <span class="legend-item"><span class="legend-dot secondary"></span>Autres scores</span>
+        </div>
+        <p class="score-disclaimer">
+          * Un score plus élevé indique seulement la sortie la plus forte du modèle pour cette image.
+          Ce n’est ni une probabilité clinique calibrée, ni une explication causale de la prédiction.
+        </p>
+      </section>
+    </div>
+  </main>
+  <script src="skin-cancer.js"></script>
+</body>
+</html>

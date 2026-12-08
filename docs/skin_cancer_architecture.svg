@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1480" width="1120" height="1480" font-family="Inter, Segoe UI, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b8b8c2"/>
+    </marker>
+    <style>
+      .bg { fill: #18181b; }
+      .group-box { fill: #1e1e22; stroke: #3a3a42; stroke-width: 1.2; }
+      .group-header { fill: #25252b; stroke: #3a3a42; stroke-width: 1.2; }
+      .group-title { fill: #a1a1aa; font-size: 13px; font-weight: 600; }
+      .node { fill: #27272d; stroke: #484852; stroke-width: 1.2; rx: 4; }
+      .node-accent { fill: #2a2438; stroke: #7c5cbf; stroke-width: 1.5; rx: 4; }
+      .node-title { fill: #f4f4f5; font-size: 13.5px; font-weight: 700; text-anchor: middle; }
+      .node-sub { fill: #c4c4cc; font-size: 12px; font-weight: 400; text-anchor: middle; }
+      .node-metric { fill: #a78bfa; font-size: 12px; font-weight: 600; text-anchor: middle; }
+      .edge { fill: none; stroke: #a1a1aa; stroke-width: 1.3; marker-end: url(#arrow); }
+      .edge-noarrow { fill: none; stroke: #a1a1aa; stroke-width: 1.3; }
+      .table-label { fill: #e4e4e7; font-size: 12.5px; font-weight: 600; }
+      .table-val { fill: #c4c4cc; font-size: 12.5px; font-family: Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" x="0" y="0" width="1120" height="1480"/>
+
+  <!-- Title -->
+  <text x="560" y="34" fill="#f4f4f5" font-size="18" font-weight="700" text-anchor="middle">Clinirisk — HAM10000 Skin Cancer Pipeline &amp; Results</text>
+
+  <!-- ==================== LAYER 1: DATA & SPLITTING ==================== -->
+  <rect class="group-box" x="40" y="54" width="1040" height="236"/>
+  <rect class="group-header" x="40" y="54" width="1040" height="30"/>
+  <text class="group-title" x="56" y="74">1. Data &amp; Anti-Leakage Split Layer (download_ham10000.py / load_data.py)</text>
+
+  <!-- Node 1.1 -->
+  <rect class="node" x="350" y="102" width="420" height="58"/>
+  <text class="node-title" x="560" y="126">HAM10000 Raw Dataset</text>
+  <text class="node-sub" x="560" y="146">10,015 dermoscopic images | 7 classes (akiec, bcc, bkl, df, mel, nv, vasc)</text>
+
+  <!-- Arrow 1.1 -> 1.2 -->
+  <path class="edge" d="M 560 160 L 560 198"/>
+
+  <!-- Node 1.2 (left) & 1.3 (right) -->
+  <rect class="node" x="90" y="200" width="410" height="68"/>
+  <text class="node-title" x="295" y="224">Union-Find Group Assignment (get_group_ids)</text>
+  <text class="node-sub" x="295" y="244">7,470 unique lesion_id groups — 0 patient/lesion leakage</text>
+
+  <rect class="node" x="560" y="200" width="470" height="68"/>
+  <text class="node-title" x="795" y="224">Grouped Split (seed=42, GroupShuffleSplit)</text>
+  <text class="node-sub" x="795" y="244">Train: 6,987 (70%) | Val: 1,530 (15%) | Test: 1,498 (15%)</text>
+
+  <path class="edge" d="M 500 234 L 558 234"/>
+
+  <!-- ==================== LAYER 2: PREPROCESSING & CNN TRAINING ==================== -->
+  <rect class="group-box" x="40" y="314" width="1040" height="260"/>
+  <rect class="group-header" x="40" y="314" width="1040" height="30"/>
+  <text class="group-title" x="56" y="334">2. Preprocessing &amp; ResNet-18 Training Layer (preprocess.py / train.py)</text>
+
+  <!-- Arrow from Layer 1 to Layer 2 -->
+  <path class="edge" d="M 795 268 L 795 294 L 560 294 L 560 358"/>
+
+  <!-- Node 2.1 -->
+  <rect class="node" x="260" y="360" width="600" height="58"/>
+  <text class="node-title" x="560" y="384">Image Preprocessing &amp; Train-Only Augmentation</text>
+  <text class="node-sub" x="560" y="404">RGB → Resize 224×224 → Flips, ±15° Rot, ColorJitter (train) → ImageNet Norm</text>
+
+  <!-- Split to Class Weights & ResNet-18 -->
+  <path class="edge" d="M 560 418 L 560 442 L 295 442 L 295 464"/>
+  <path class="edge" d="M 560 418 L 560 442 L 800 442 L 800 464"/>
+
+  <!-- Node 2.2 -->
+  <rect class="node" x="80" y="466" width="430" height="84"/>
+  <text class="node-title" x="295" y="490">Class Imbalance Weighting (CrossEntropyLoss)</text>
+  <text class="node-sub" x="295" y="510">inverse_frequency: df=10.73, vasc=9.51, akiec=4.34, nv=0.21</text>
+  <text class="node-sub" x="295" y="530">sqrt_inverse: df=4.08, vasc=3.84 | sampler: none / lesion_balanced</text>
+
+  <!-- Node 2.3 -->
+  <rect class="node" x="550" y="466" width="500" height="84"/>
+  <text class="node-title" x="800" y="490">ResNet-18 CNN (freeze_backbone=true, AdamW lr=0.001)</text>
+  <text class="node-sub" x="800" y="510">5 epochs, batch_size=32 | Best checkpoint at Epoch 4</text>
+  <text class="node-metric" x="800" y="530">Best Val Loss: 1.1189 | Val Acc: 60.00% | Macro F1: 0.4063</text>
+
+  <!-- ==================== LAYER 3: EMBEDDINGS, STACKING & RESULTS ==================== -->
+  <rect class="group-box" x="40" y="598" width="1040" height="430"/>
+  <rect class="group-header" x="40" y="598" width="1040" height="30"/>
+  <text class="group-title" x="56" y="618">3. Embeddings, Out-of-Fold Stacking &amp; Test Results (ensemble.py / evaluate.py)</text>
+
+  <!-- Arrow from ResNet-18 to Embeddings -->
+  <path class="edge" d="M 800 550 L 800 578 L 560 578 L 560 644"/>
+
+  <!-- Node 3.1 -->
+  <rect class="node" x="280" y="646" width="560" height="56"/>
+  <text class="node-title" x="560" y="670">512-dim ResNet-18 Embedding Extraction</text>
+  <text class="node-sub" x="560" y="690">ham10000_train_validation_embeddings.npz (Train: 6,987 | Val: 1,530)</text>
+
+  <!-- Split to RF and XGBoost -->
+  <path class="edge" d="M 560 702 L 560 722 L 300 722 L 300 742"/>
+  <path class="edge" d="M 560 702 L 560 722 L 820 722 L 820 742"/>
+
+  <!-- Node 3.2 (RF) -->
+  <rect class="node" x="90" y="744" width="420" height="66"/>
+  <text class="node-title" x="300" y="768">Random Forest (300 trees, balanced)</text>
+  <text class="node-metric" x="300" y="790">Val Acc: 72.61% | Val Macro F1: 0.4417 | Recall: 43.30%</text>
+
+  <!-- Node 3.3 (XGB) -->
+  <rect class="node" x="610" y="744" width="420" height="66"/>
+  <text class="node-title" x="820" y="768">XGBoost (150 trees, depth=5, lr=0.05)</text>
+  <text class="node-metric" x="820" y="790">Val Acc: 75.49% | Val Macro F1: 0.4275 | Recall: 37.81%</text>
+
+  <!-- Merge to Stacking -->
+  <path class="edge" d="M 300 810 L 300 830 L 560 830 L 560 848"/>
+  <path class="edge-noarrow" d="M 820 810 L 820 830 L 560 830"/>
+
+  <!-- Node 3.4 (Stacking) -->
+  <rect class="node-accent" x="150" y="850" width="820" height="72"/>
+  <text class="node-title" x="560" y="874">SELECTED MODEL: Stacking (5-Fold StratifiedGroupKFold OOF → LogisticRegression)</text>
+  <text class="node-metric" x="560" y="895">Validation (n=1,530): Acc 66.41% | Macro F1 0.4554 | Macro Recall 63.74% (Baseline: 0.4536 F1)</text>
+  <text class="node-metric" x="560" y="913">Independent Test (n=1,498): Acc 63.62% | Macro F1 0.4243 | Macro Recall 53.01% | Weighted F1 0.6734</text>
+
+  <!-- Per-Class Test Metrics Strip -->
+  <rect class="node" x="70" y="940" width="980" height="70"/>
+  <text class="node-title" x="560" y="962">Per-Class Test F1 / Recall (Phase 2 Stacking, n=1,498)</text>
+  <text class="table-val" x="560" y="984" text-anchor="middle">nv: F1 0.8095 (Rec 72.2%)  |  bcc: F1 0.5208 (Rec 51.5%)  |  vasc: F1 0.4262 (Rec 81.3%)  |  bkl: F1 0.4063 (Rec 42.4%)</text>
+  <text class="table-val" x="560" y="1001" text-anchor="middle">mel: F1 0.3844 (Rec 46.7%)  |  akiec: F1 0.3220 (Rec 41.3%)  |  df: F1 0.1010 (Rec 35.7%)</text>
+
+  <!-- ==================== LAYER 4: FRONTEND, API & EXPLAINABILITY ==================== -->
+  <rect class="group-box" x="40" y="1052" width="1040" height="390"/>
+  <rect class="group-header" x="40" y="1052" width="1040" height="30"/>
+  <text class="group-title" x="56" y="1072">4. Explainability &amp; Web Serving Layer (explain.py / FastAPI / Frontend)</text>
+
+  <!-- Arrow from Stacking to Predict -->
+  <path class="edge" d="M 560 922 L 560 940"/>
+
+  <!-- Left branch: Grad-CAM -->
+  <rect class="node" x="70" y="1104" width="320" height="92"/>
+  <text class="node-title" x="230" y="1130">Grad-CAM Explainability</text>
+  <text class="node-sub" x="230" y="1150">ml/skin_cancer/explain.py</text>
+  <text class="node-sub" x="230" y="1170">ResNet-18 layer4[-1] heatmap</text>
+  <text class="node-sub" x="230" y="1186">(CLI: main.py explain)</text>
+
+  <!-- Right branch: Frontend -> FastAPI -> predict.py -->
+  <rect class="node" x="450" y="1104" width="580" height="68"/>
+  <text class="node-title" x="740" y="1128">Frontend UI (skin-cancer.html + skin-cancer.js)</text>
+  <text class="node-sub" x="740" y="1148">JWT localStorage (clinirisk_token) | Image preview | POST /api/skin-cancer/predict (≤10 MiB)</text>
+
+  <path class="edge" d="M 740 1172 L 740 1208"/>
+
+  <rect class="node" x="450" y="1210" width="580" height="72"/>
+  <text class="node-title" x="740" y="1234">Backend Router (backend/app/routers/skin_cancer.py)</text>
+  <text class="node-sub" x="740" y="1254">Depends(get_current_user) | Reads inverse_frequency_retry/artifacts</text>
+  <text class="node-sub" x="740" y="1271">Validates JPEG/PNG/WebP (≤25 MP) via predict_image_bytes()</text>
+
+  <path class="edge" d="M 740 1282 L 740 1318"/>
+
+  <rect class="node-accent" x="450" y="1320" width="580" height="72"/>
+  <text class="node-title" x="740" y="1344">Inference Output (predict.py)</text>
+  <text class="node-sub" x="740" y="1364">ResNet-18 embeddings → ham10000_embedding_stacking.joblib</text>
+  <text class="node-metric" x="740" y="1381">Returns 7 uncalibrated research scores + prototype disclaimer</text>
+
+  <!-- Connector from Layer 2 CNN to Grad-CAM -->
+  <path class="edge" d="M 800 550 L 800 578 L 62 578 L 62 1150 L 68 1150"/>
+
+  <!-- Footer -->
+  <text x="560" y="1464" fill="#71717a" font-size="11.5" text-anchor="middle">Clinirisk Skin Cancer Module — Research Prototype Only (Not a Clinical Diagnosis)</text>
+</svg>
