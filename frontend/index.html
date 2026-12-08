@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="fr" class="h-full bg-[#f4f2f8]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CliniRisk — Aide à la décision clinique</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js pour le Donut de risque -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- FontAwesome pour les icônes -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            clinipurple: {
+              50: '#faf7fc',
+              100: '#f3edf9',
+              200: '#e8dbf4',
+              500: '#7e3ab8',
+              600: '#64269e',
+              700: '#53238a', // Deep royal purple from slides
+              800: '#451b74',
+              900: '#381360',
+              950: '#250b44'
+            },
+            clinipink: {
+              400: '#ec4899',
+              500: '#d9538f', // Vibrant pink from slides for SHAP & Donut
+              600: '#c23c78'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #53238a !important;
+      box-shadow: 0 0 0 3px rgba(83, 35, 138, 0.15) !important;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-[#f0ecf6] font-sans text-slate-800 antialiased selection:bg-clinipurple-200">
+
+  <!-- ============================================================== -->
+  <!-- TOAST DE NOTIFICATION FLOTTANT UNIFIÉ -->
+  <!-- ============================================================== -->
+  <div id="toast" class="hidden fixed bottom-8 right-8 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 z-50 border border-slate-700 transition-all">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+    <span id="toast-message" class="text-xs font-semibold">Action effectuée.</span>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- VUE AUTHENTIFICATION PLEIN ÉCRAN (SLIDE 1 : CONNEXION / INSCRIPTION) -->
+  <!-- Visible UNIQUEMENT si déconnecté (ZÉRO données patients en fond) -->
+  <!-- ============================================================== -->
+  <div id="view-auth" class="h-screen w-screen flex items-center justify-center bg-[#f0ecf6] p-4 sm:p-6 overflow-y-auto select-none">
+    <div class="bg-white rounded-3xl max-w-4xl w-full shadow-2xl overflow-hidden flex flex-col md:flex-row border border-slate-200/80">
+      
+      <!-- BANNIÈRE VIOLETTE GAUCHE (Slide 1) -->
+      <div class="md:w-5/12 bg-clinipurple-700 text-white p-8 md:p-10 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center space-x-3 mb-8 md:mb-12">
+            <div class="w-9 h-9 rounded-xl bg-white flex items-center justify-center text-clinipurple-700 shadow-sm">
+              <i class="fa-solid fa-heart text-base text-clinipurple-700"></i>
+            </div>
+            <span class="text-xl font-bold tracking-tight">CliniRisk</span>
+          </div>
+
+          <!-- Texte en mode Connexion -->
+          <div id="auth-left-connexion" class="space-y-6">
+            <h2 class="text-2xl md:text-3xl font-black leading-tight">Repérer plus tôt les patients à risque.</h2>
+            <ul class="space-y-4 text-xs md:text-sm text-white/90 font-medium pt-2">
+              <li class="flex items-center space-x-3">
+                <span class="text-base">📊</span>
+                <span>Patients triés par risque</span>
+              </li>
+              <li class="flex items-center space-x-3">
+                <span class="text-base">🔍</span>
+                <span>Scores expliqués (SHAP)</span>
+              </li>
+              <li class="flex items-center space-x-3">
+                <span class="text-base">🩺</span>
+                <span>Le médecin décide</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Texte en mode Inscription -->
+          <div id="auth-left-inscription" class="hidden space-y-6">
+            <h2 class="text-2xl md:text-3xl font-black leading-tight">Créez votre espace médecin.</h2>
+            <div class="space-y-4 text-xs md:text-sm font-medium pt-2">
+              <div class="flex items-center space-x-3">
+                <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs">1</span>
+                <span>Identité et spécialité</span>
+              </div>
+              <div class="flex items-center space-x-3">
+                <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs">2</span>
+                <span>Validation par la clinique</span>
+              </div>
+              <div class="flex items-center space-x-3">
+                <span class="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs">3</span>
+                <span>Accès aux scores</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-8 text-[11px] text-white/70 border-t border-white/10 mt-8">
+          🔒 Prototype académique • Données chiffrées (Loi 2004-63 &amp; INPDP)
+        </div>
+      </div>
+
+      <!-- FORMULAIRE BLANC DROIT (Slide 1) -->
+      <div class="md:w-7/12 p-8 md:p-10 space-y-6 bg-white">
+        <!-- FORMULAIRE CONNEXION -->
+        <div id="form-box-connexion" class="space-y-5">
+          <div>
+            <h3 class="text-2xl font-black text-slate-900 tracking-tight">Connexion</h3>
+            <p class="text-xs text-slate-500 mt-1">Accédez à votre espace médecin.</p>
+          </div>
+
+          <form onsubmit="handleAuthSubmit(event, 'login')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">E-mail professionnel ou identifiant</label>
+              <input type="text" id="login-email" required value="dr_amine" placeholder="dr.karim@clinique.tn" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe</label>
+              <input type="password" id="login-password" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5">
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <label class="flex items-center space-x-2 cursor-pointer">
+                <input type="checkbox" checked class="rounded border-slate-300 text-clinipurple-700">
+                <span>Se souvenir de moi</span>
+              </label>
+              <a href="javascript:void(0)" onclick="showToast('Pour réinitialiser votre mot de passe, contactez l administrateur de la clinique.', 'info')" class="hover:underline text-slate-500">Mot de passe oublié ?</a>
+            </div>
+
+            <button type="submit" id="btn-login-submit" class="w-full bg-clinipurple-700 hover:bg-clinipurple-800 text-white font-bold py-2.5 rounded-xl shadow-md transition text-xs flex items-center justify-center space-x-2">
+              <span>Se connecter</span>
+            </button>
+          </form>
+
+          <div class="text-center pt-2 space-y-3">
+            <p class="text-[11px] text-slate-400">
+              🔒 Connexion chiffrée • données patients protégées
+            </p>
+            <p class="text-xs text-slate-600">
+              Pas encore de compte ? <button type="button" onclick="switchAuthSlide('inscription')" class="text-clinipurple-700 font-bold hover:underline">Créer un compte</button>
+            </p>
+          </div>
+        </div>
+
+        <!-- FORMULAIRE INSCRIPTION -->
+        <div id="form-box-inscription" class="hidden space-y-4">
+          <div>
+            <h3 class="text-2xl font-black text-slate-900 tracking-tight">Inscription</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Réservée aux professionnels de santé.</p>
+          </div>
+
+          <form onsubmit="handleAuthSubmit(event, 'register')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Prénom</label>
+                <input type="text" id="reg-firstname" required value="Karim" placeholder="Karim" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Nom</label>
+                <input type="text" id="reg-lastname" required value="Ben Salah" placeholder="Ben Salah" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Spécialité</label>
+                <select id="reg-specialty" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2 bg-white">
+                  <option value="Médecine générale">Médecine générale</option>
+                  <option value="Cardiologie">Cardiologie</option>
+                  <option value="Néphrologie">Néphrologie</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Établissement</label>
+                <input type="text" id="reg-facility" value="Clinique El Manar" placeholder="Clinique El Manar" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">E-mail professionnel</label>
+              <input type="email" id="reg-email" required value="dr.karim@clinique.tn" placeholder="dr.karim@clinique.tn" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Mot de passe</label>
+                <input type="password" id="reg-password" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Confirmation</label>
+                <input type="password" id="reg-confirm" required value="Clinirisk2026!" placeholder="••••••••••" class="w-full text-xs rounded-xl border border-slate-200 px-3 py-2">
+              </div>
+            </div>
+
+            <label class="flex items-center space-x-2 text-[11px] text-slate-600 cursor-pointer pt-1">
+              <input type="checkbox" required checked class="rounded border-slate-300 text-clinipurple-700">
+              <span>J'accepte la charte de confidentialité des données de santé.</span>
+            </label>
+
+            <button type="submit" id="btn-register-submit" class="w-full bg-clinipurple-700 hover:bg-clinipurple-800 text-white font-bold py-2.5 rounded-xl shadow-md transition text-xs mt-2">
+              Créer mon compte
+            </button>
+          </form>
+
+          <div class="text-center pt-1">
+            <p class="text-xs text-slate-600">
+              Déjà inscrit ? <button type="button" onclick="switchAuthSlide('connexion')" class="text-clinipurple-700 font-bold hover:underline">Se connecter</button>
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- APPLICATION CONNECTÉE (PLEIN ÉCRAN : SIDEBAR & CONTENU MÉDICAL) -->
+  <!-- Visible UNIQUEMENT si l'utilisateur est connecté -->
+  <!-- ============================================================== -->
+  <div id="app-container" class="hidden h-screen w-screen flex overflow-hidden bg-white text-slate-800 antialiased selection:bg-clinipurple-200">
+
+    <!-- ============================================================== -->
+    <!-- SIDEBAR GAUCHE PLEIN ÉCRAN VIOLETTE PROFONDE (SLIDES DESIGN) -->
+    <!-- ============================================================== -->
+    <aside id="app-sidebar" class="w-64 h-full bg-clinipurple-700 text-white flex flex-col justify-between p-5 select-none shrink-0 transition-all shadow-xl z-20">
+      <div class="space-y-8">
+        <!-- Logo CliniRisk avec Cœur blanc -->
+        <div class="flex items-center space-x-3 cursor-pointer" onclick="navigate('dashboard')">
+          <div class="w-9 h-9 rounded-xl bg-white flex items-center justify-center text-clinipurple-700 shadow-md">
+            <i class="fa-solid fa-heart text-base text-clinipurple-700"></i>
+          </div>
+          <span class="text-xl font-bold tracking-tight text-white">CliniRisk</span>
+        </div>
+
+        <!-- Menu de navigation principal -->
+        <nav class="space-y-1.5 text-sm font-medium">
+          <button onclick="navigate('dashboard')" id="nav-item-dashboard" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+            <i class="fa-solid fa-table-cells-large text-base w-5 text-center"></i>
+            <span>Tableau de bord</span>
+          </button>
+
+          <button onclick="navigate('new-patient')" id="nav-item-new-patient" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+            <i class="fa-solid fa-plus text-base w-5 text-center"></i>
+            <span>Nouveau patient</span>
+          </button>
+
+          <button onclick="navigate('patient-detail')" id="nav-item-fiches" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+            <i class="fa-solid fa-user-group text-base w-5 text-center"></i>
+            <span>Fiches patients</span>
+          </button>
+
+          <button onclick="navigate('leakage-benchmark')" id="nav-item-modele" class="sidebar-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl transition text-white/80 hover:text-white hover:bg-white/10">
+            <i class="fa-solid fa-chart-line text-base w-5 text-center"></i>
+            <span>Modèle &amp; fiabilité</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Pied de Sidebar : Avatar Médecin & Déconnexion -->
+      <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+        <div class="flex items-center space-x-3 overflow-hidden">
+          <div id="user-avatar-badge" class="w-10 h-10 rounded-full bg-clinipink-500 text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-md">
+            DK
+          </div>
+          <div class="overflow-hidden">
+            <p id="user-display-name" class="text-sm font-bold text-white truncate">Dr Karim</p>
+            <p id="user-display-specialty" class="text-xs text-clinipurple-200 truncate">Médecine générale</p>
+          </div>
+        </div>
+        <button onclick="logout()" class="text-white/60 hover:text-white hover:bg-white/10 p-2 rounded-xl transition" title="Déconnexion">
+          <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ============================================================== -->
+    <!-- ZONE DE CONTENU PRINCIPALE PLEIN ÉCRAN -->
+    <!-- ============================================================== -->
+    <main class="flex-1 h-full bg-white overflow-y-auto p-6 sm:p-8 lg:p-10 relative">
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- VUE 1 : TABLEAU DE BORD (SLIDE 3 : "Patients du jour") -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-dashboard" class="space-y-6 max-w-6xl mx-auto">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Patients du jour</h1>
+                <p class="text-xs text-slate-500 mt-1">Stratification du risque et repérage précoce des priorités de consultation.</p>
+              </div>
+              <div class="flex items-center space-x-3">
+                <button onclick="navigate('new-patient')" class="bg-clinipurple-700 hover:bg-clinipurple-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
+                  <i class="fa-solid fa-plus text-xs"></i>
+                  <span>Nouveau patient</span>
+                </button>
+                <button onclick="navigate('import-csv')" class="bg-clinipurple-600 hover:bg-clinipurple-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
+                  <i class="fa-solid fa-file-csv text-sm"></i>
+                  <span>Importer un CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Liste des Patients style Slide 3 -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+              <div class="grid grid-cols-12 px-6 py-3.5 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                <div class="col-span-4 sm:col-span-3">PATIENT</div>
+                <div class="col-span-4 sm:col-span-3 text-center sm:text-left">RISQUE</div>
+                <div class="col-span-4 sm:col-span-4">FACTEURS PRINCIPAUX</div>
+                <div class="hidden sm:block sm:col-span-2 text-right">ACTION</div>
+              </div>
+
+              <div id="patients-list-container" class="divide-y divide-slate-100">
+                <!-- Rempli dynamiquement via JS avec les badges violets/mauves/gris -->
+              </div>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- VUE 2 : NOUVEAU PATIENT (SLIDE 2 : Formulaire + Import CSV) -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-new-patient" class="hidden space-y-6 max-w-6xl mx-auto">
+            <div class="border-b border-slate-100 pb-4">
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">Nouveau patient</h1>
+              <p class="text-xs text-slate-500 mt-1">Saisir les mesures ou importer un fichier pour obtenir un score</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <!-- CARTE GAUCHE : Formulaire de Saisie (65%) -->
+              <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-bold text-slate-800">Formulaire de saisie</h2>
+                  <!-- Tabs Pilules violettes : Diabète, Cœur, Rein -->
+                  <div class="flex items-center space-x-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                    <button type="button" onclick="selectDiseaseTab('diabetes')" id="tab-btn-diabetes" class="disease-pill px-3 py-1.5 rounded-lg bg-clinipurple-700 text-white transition flex items-center space-x-1.5 shadow-sm">
+                      <span>🩸</span> <span>Diabète</span>
+                    </button>
+                    <button type="button" onclick="selectDiseaseTab('heart')" id="tab-btn-heart" class="disease-pill px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+                      <span>❤️</span> <span>Cœur</span>
+                    </button>
+                    <button type="button" onclick="selectDiseaseTab('kidney')" id="tab-btn-kidney" class="disease-pill px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition flex items-center space-x-1.5">
+                      <span>🫘</span> <span>Rein</span>
+                    </button>
+                  </div>
+                </div>
+
+                <form id="form-patient" onsubmit="submitPatientAssessment(event)" class="space-y-4">
+                  <!-- Ligne 1 : Nom du patient + Sexe -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">Nom du patient</label>
+                      <input type="text" id="input-patient-name" required value="Haddad Leila" placeholder="Nom et prénom" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2.5 border">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-700 mb-1">Sexe</label>
+                      <select id="input-gender" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2.5 border bg-white">
+                        <option value="F">Femme ▾</option>
+                        <option value="M">Homme ▾</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- ONGLET DIABÈTE (PIMA) -->
+                  <div id="fields-diabetes" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Âge</label>
+                        <div class="relative">
+                          <input type="number" id="input-age-diabetes" name="age" required min="1" max="120" value="62" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-9 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">ans</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Glycémie</label>
+                        <div class="relative">
+                          <input type="number" step="0.1" name="glucose" required min="40" max="600" value="182" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-12 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">mg/dL</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">IMC</label>
+                        <div class="relative">
+                          <input type="number" step="0.1" name="bmi" required min="10" max="70" value="34.2" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-12 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">kg/m²</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tension diastolique</label>
+                        <div class="relative">
+                          <input type="number" step="1" name="blood_pressure" required min="40" max="240" value="72" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-12 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">mmHg</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Insuline</label>
+                        <div class="relative">
+                          <input type="number" step="1" name="insulin" min="0" max="900" value="168" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-12 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">µU/mL</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pli cutané</label>
+                        <div class="relative">
+                          <input type="number" step="1" name="skin_thickness" min="0" max="100" value="32" class="w-full text-xs rounded-xl border-slate-200 pl-3 pr-9 py-2 border">
+                          <span class="absolute right-3 top-2 text-[10px] text-slate-400">mm</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Grossesses</label>
+                        <input type="number" name="pregnancies" min="0" max="20" value="1" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hérédité diabète (DPF)</label>
+                        <input type="number" step="0.01" name="diabetes_pedigree" min="0.01" max="2.5" value="0.80" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- ONGLET CŒUR (MODÈLE EBM - DATASET D1) -->
+                  <div id="fields-heart" class="hidden space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Âge</label>
+                        <input type="number" id="input-age-heart" name="age" min="18" max="100" value="55" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tension repos (mm Hg, vide = inconnue)</label>
+                        <input type="number" name="resting_bp_s" min="60" max="250" value="142" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cholestérol (mg/dL, vide = inconnu)</label>
+                        <input type="number" name="cholesterol" min="80" max="700" value="265" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Douleur thoracique</label>
+                        <select name="chest_pain_type" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="1">1 : Angor typique</option>
+                          <option value="2">2 : Angor atypique</option>
+                          <option value="3">3 : Non angineuse</option>
+                          <option value="4" selected>4 : Asymptomatique</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Fréquence cardiaque max (bpm)</label>
+                        <input type="number" name="max_heart_rate" min="50" max="230" value="138" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Angine d'effort</label>
+                        <select name="exercise_angina" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="1" selected>Oui (1)</option>
+                          <option value="0">Non (0)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dépression ST (oldpeak, mm)</label>
+                        <input type="number" name="oldpeak" step="0.1" min="-3" max="7" value="1.5" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pente du segment ST</label>
+                        <select name="ST_slope" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="">Inconnue</option>
+                          <option value="1">1 : Ascendante</option>
+                          <option value="2" selected>2 : Plate</option>
+                          <option value="3">3 : Descendante</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">ECG de repos</label>
+                        <select name="resting_ecg" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="0" selected>0 : Normal</option>
+                          <option value="1">1 : Anomalie ST-T</option>
+                          <option value="2">2 : Hypertrophie VG</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Glycémie à jeun &gt; 120 mg/dL</label>
+                        <select name="fasting_blood_sugar" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="0" selected>Non (0)</option>
+                          <option value="1">Oui (1)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- ONGLET REIN (CKD) -->
+                  <div id="fields-kidney" class="hidden space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Âge</label>
+                        <input type="number" id="input-age-kidney" name="age" min="1" max="120" value="62" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Créatinine (sc)</label>
+                        <input type="number" step="0.1" name="sc" min="0.1" max="20" value="2.4" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Urée sanguine (bu)</label>
+                        <input type="number" step="0.1" name="bu" min="5" max="250" value="54.0" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hémoglobine (hemo)</label>
+                        <input type="number" step="0.1" name="hemo" min="3" max="20" value="9.8" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Glycémie (bgr)</label>
+                        <input type="number" name="bgr" min="40" max="500" value="180" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border">
+                      </div>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hypertension (htn)</label>
+                        <select name="htn" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2 border bg-white">
+                          <option value="yes">Oui</option>
+                          <option value="no">Non</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Footer du formulaire -->
+                  <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                    <span class="text-slate-400 italic">Les 8 champs suivent le jeu Pima (article, Table 2).</span>
+                    <div class="flex items-center space-x-2">
+                      <button type="button" onclick="navigate('dashboard')" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition">
+                        Annuler
+                      </button>
+                      <button type="submit" id="btn-submit-eval" class="px-5 py-2 rounded-xl bg-clinipurple-700 hover:bg-clinipurple-800 text-white font-bold transition shadow-md flex items-center space-x-1.5">
+                        <i class="fa-solid fa-calculator text-xs"></i>
+                        <span>Calculer le risque</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <!-- CARTE DROITE : Import CSV & Checklist (35% - Exact Slide 2) -->
+              <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-6">
+                <h2 class="text-sm font-bold text-slate-800">Ou importer un fichier</h2>
+
+                <!-- Zone de dépôt CSV -->
+                <div onclick="document.getElementById('side-csv-file').click()" class="border-2 border-dashed border-clinipurple-200 bg-clinipurple-50/40 rounded-2xl p-6 text-center cursor-pointer hover:bg-clinipurple-50 transition group">
+                  <input type="file" id="side-csv-file" accept=".csv" onchange="handleSideCSVSelected(event)" class="hidden">
+                  <div class="w-12 h-12 rounded-2xl bg-white text-clinipurple-600 flex items-center justify-center mx-auto mb-3 shadow-sm group-hover:scale-105 transition">
+                    <i class="fa-regular fa-file-lines text-xl"></i>
+                  </div>
+                  <p class="text-sm font-bold text-slate-800">Déposez un fichier CSV</p>
+                  <p class="text-xs text-slate-400 mt-0.5">Export du dossier patient</p>
+                </div>
+
+                <!-- Checklist des étapes de contrôle qualité (Slide 2) -->
+                <div class="space-y-3 text-xs">
+                  <div class="flex items-center space-x-2.5 text-emerald-700">
+                    <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-[10px] font-bold">✓</span>
+                    <span class="font-medium text-slate-700">Colonnes reconnues (8/8)</span>
+                  </div>
+                  <div class="flex items-center space-x-2.5 text-emerald-700">
+                    <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-[10px] font-bold">✓</span>
+                    <span class="font-medium text-slate-700">Zéros impossibles détectés</span>
+                  </div>
+                  <div class="flex items-center space-x-2.5 text-emerald-700">
+                    <span class="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center text-[10px] font-bold">✓</span>
+                    <span class="font-medium text-slate-700">Doublons retirés</span>
+                  </div>
+                  <div class="flex items-center space-x-2.5 text-clinipurple-700">
+                    <span class="w-5 h-5 rounded-full bg-clinipurple-100 flex items-center justify-center text-[10px] font-bold">4</span>
+                    <span class="font-medium text-slate-700">Calcul des scores</span>
+                  </div>
+                </div>
+
+                <!-- Encadré d'information réglementaire violet clair -->
+                <div class="bg-clinipurple-50/70 p-3.5 rounded-xl border border-clinipurple-100 text-[11px] text-clinipurple-900 flex items-start space-x-2">
+                  <i class="fa-solid fa-shield-halved text-clinipurple-600 mt-0.5 text-xs"></i>
+                  <span class="leading-relaxed">
+                    Contrôle qualité automatique avant chaque score : valeurs manquantes, zéros impossibles, doublons.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- VUE 3 : FICHE PATIENT (SLIDE 4 : Mme Leila Haddad, 62 ans) -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-patient-detail" class="hidden space-y-6 max-w-6xl mx-auto">
+            <!-- Entête patient avec Avatar LH, Badges et Retour -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+              <div class="flex items-center space-x-4">
+                <div id="patient-initials-badge" class="w-12 h-12 rounded-2xl bg-clinipurple-500 text-white font-extrabold text-base flex items-center justify-center shadow-sm">
+                  LH
+                </div>
+                <div>
+                  <h1 id="patient-full-title" class="text-2xl font-black text-slate-900 tracking-tight">Mme Leila Haddad, 62 ans</h1>
+                  <div class="flex items-center space-x-2 mt-1">
+                    <span id="badge-disease-name" class="text-[11px] font-bold text-clinipurple-800 bg-clinipurple-50 border border-clinipurple-200 px-2.5 py-0.5 rounded-md">Diabète</span>
+                    <span id="badge-dossier-num" class="text-[11px] text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-mono">Dossier n° 2026-0417</span>
+                    <span id="badge-analysis-date" class="text-[11px] text-slate-400 bg-slate-100 px-2.5 py-0.5 rounded-md">Analyse du 22/11/2026</span>
+                  </div>
+                </div>
+              </div>
+
+              <button onclick="navigate('dashboard')" class="text-xs font-semibold px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition flex items-center space-x-1.5 self-start sm:self-auto">
+                <span>← Retour à la liste</span>
+              </button>
+            </div>
+
+            <!-- Grille 2 Colonnes (Exact Slide 4) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              
+              <!-- COLONNE GAUCHE (5 colonnes) : Donut Score + Décision Médecin -->
+              <div class="lg:col-span-5 space-y-6">
+                
+                <!-- Boîte 1 : Score de risque avec Donut Rose & IC 95% -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+                  <h3 class="text-sm font-bold text-slate-800">Score de risque</h3>
+
+                  <div class="flex items-center space-x-6">
+                    <!-- Donut Rose SVG / Canvas -->
+                    <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+                      <canvas id="risk-donut-canvas" width="112" height="112"></canvas>
+                      <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span id="donut-pct-text" class="text-2xl font-black text-slate-900 leading-none">87 %</span>
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">RISQUE</span>
+                      </div>
+                    </div>
+
+                    <!-- Pilule Risque Élevé & Métadonnées -->
+                    <div class="space-y-1.5">
+                      <span id="pill-risk-level" class="inline-block text-xs font-extrabold text-white bg-clinipurple-700 px-3.5 py-1 rounded-full shadow-sm">
+                        Risque élevé
+                      </span>
+                      <p class="text-xs text-slate-700 font-semibold">
+                        Intervalle de confiance à 95 % : <span id="text-ci-bounds" class="font-mono text-slate-900">81 – 92 %</span>
+                      </p>
+                      <p id="text-model-name" class="text-[11px] text-slate-400">
+                        Modèle : stacking (RF + HistGradientBoosting)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Boîte 2 : Décision du médecin (Slide 4) -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+                  <h3 class="text-sm font-bold text-slate-800">Décision du médecin</h3>
+
+                  <!-- Encadré citation / alerte -->
+                  <div class="bg-clinipurple-50/60 p-3.5 rounded-xl border border-clinipurple-100 text-xs text-clinipurple-900 flex items-start space-x-2">
+                    <span class="text-sm">🩺</span>
+                    <span class="leading-relaxed">
+                      Le modèle alerte, le médecin décide. Ce score est une aide, pas un diagnostic.
+                    </span>
+                  </div>
+
+                  <!-- Textarea note clinique -->
+                  <div>
+                    <textarea id="doctor-note-textarea" rows="3" placeholder="Note clinique du médecin (examens, suivi)…" class="w-full text-xs rounded-xl border border-slate-200 p-3 focus:ring-2 focus:ring-clinipurple-600"></textarea>
+                  </div>
+
+                  <!-- Boutons de décision -->
+                  <div class="flex items-center space-x-3 pt-1">
+                    <button onclick="handleDoctorValidation('VALIDE')" class="flex-1 bg-clinipurple-700 hover:bg-clinipurple-800 text-white text-xs font-bold py-2.5 rounded-xl transition shadow-sm">
+                      Valider le suivi
+                    </button>
+                    <button onclick="handleDoctorValidation('EXAMEN')" class="flex-1 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold py-2.5 rounded-xl transition">
+                      Demander un examen
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- COLONNE DROITE (7 colonnes) : Graphique SHAP (Slide 4) -->
+              <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 id="explain-title" class="text-base font-bold text-slate-900">Pourquoi ce score ? (SHAP)</h3>
+                    <p id="explain-subtitle" class="text-xs text-slate-500 mt-0.5">Contribution de chaque mesure au risque de ce patient.</p>
+                  </div>
+                  <span class="text-[11px] bg-slate-100 text-slate-600 px-3 py-1 rounded-full font-medium">
+                    Explication individuelle
+                  </span>
+                </div>
+
+                <!-- Rendu SHAP dynamique en Barres Horizontales (Rose / Violet foncé) -->
+                <div id="shap-bars-container" class="space-y-2.5 pt-2">
+                  <!-- Rempli par renderSlideShapBars(...) -->
+                </div>
+
+                <!-- Légende des couleurs Slide 4 -->
+                <div class="flex items-center space-x-6 text-[11px] text-slate-500 pt-3 border-t border-slate-100">
+                  <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 rounded-sm bg-clinipink-500"></span>
+                    <span>Fait monter le risque</span>
+                  </div>
+                  <div class="flex items-center space-x-2">
+                    <span class="w-3 h-3 rounded-sm bg-clinipurple-900"></span>
+                    <span>Fait baisser le risque</span>
+                  </div>
+                </div>
+
+                <!-- Boîte conseil ampoule jaune (Slide 4) -->
+                <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/60 text-xs text-amber-900 flex items-start space-x-2.5">
+                  <span class="text-sm">💡</span>
+                  <span class="leading-relaxed" id="shap-summary-hint">
+                    La glycémie élevée et l'IMC expliquent l'essentiel du score. Le médecin peut vérifier ces valeurs avant de décider.
+                  </span>
+                </div>
+              </div>
+
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- VUE 4 : IMPORT CSV DÉDIÉ -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-import-csv" class="hidden space-y-6 max-w-4xl mx-auto">
+            <div class="border-b border-slate-100 pb-4">
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">Import de Dossiers Patients</h1>
+              <p class="text-xs text-slate-500 mt-1">Contrôle qualité automatique, détection des zéros aberrants et suppression des doublons.</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Pathologie Ciblée</label>
+                  <select id="main-csv-disease" class="w-full text-xs rounded-xl border-slate-200 px-3 py-2.5 border bg-white">
+                    <option value="diabetes">Diabète (Pima Indians)</option>
+                    <option value="heart">Cardiologie (EBM – D1)</option>
+                    <option value="kidney">Néphrologie (CKD)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Fichier CSV</label>
+                  <input type="file" id="main-csv-file-input" accept=".csv" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-clinipurple-50 file:text-clinipurple-700 hover:file:bg-clinipurple-100 border border-slate-200 rounded-xl p-1">
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button onclick="executeCSVUpload()" class="bg-clinipurple-700 hover:bg-clinipurple-800 text-white text-xs font-bold px-6 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
+                  <i class="fa-solid fa-file-arrow-up"></i>
+                  <span>Lancer l'audit et l'import</span>
+                </button>
+              </div>
+
+              <!-- Résultats de l'audit qualité -->
+              <div id="csv-audit-results" class="hidden space-y-4 pt-4 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold text-slate-800">Rapport de Contrôle Qualité</h3>
+                  <span id="csv-qc-score-badge" class="text-xs px-3 py-1 rounded-full font-bold bg-emerald-100 text-emerald-800">Score Qualité : 95/100</span>
+                </div>
+                <div class="grid grid-cols-3 gap-3 text-xs">
+                  <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">LIGNES TOTALES</span>
+                    <strong id="qc-total-rows" class="text-sm text-slate-800">0</strong>
+                  </div>
+                  <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">DOUBLONS (LEAKAGE)</span>
+                    <strong id="qc-duplicate-rows" class="text-sm text-rose-600">0</strong>
+                  </div>
+                  <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <span class="text-slate-400 block text-[10px]">PATIENTS IMPORTÉS</span>
+                    <strong id="qc-imported-count" class="text-sm text-clinipurple-700">0</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ------------------------------------------------------------ -->
+          <!-- VUE 5 : MODÈLE & FIABILITÉ (BENCHMARK DATA LEAKAGE) -->
+          <!-- ------------------------------------------------------------ -->
+          <section id="view-leakage-benchmark" class="hidden space-y-6 max-w-5xl mx-auto">
+            <div class="border-b border-slate-100 pb-4">
+              <h1 class="text-2xl font-black text-slate-900 tracking-tight">Modèle &amp; Fiabilité Clinique</h1>
+              <p class="text-xs text-slate-500 mt-1">Audit scientifique, démonstration de la suppression du Data Leakage et traçabilité INPDP.</p>
+            </div>
+
+            <!-- Comparaison 1025 vs 303 lignes du dataset Heart -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-rose-50/70 p-5 rounded-2xl border border-rose-200 space-y-2">
+                <span class="text-xs font-bold text-rose-700 uppercase tracking-wider block">1. Approche Naïve avec Doublons (1025 lignes)</span>
+                <div class="text-3xl font-black text-rose-600">~ 98.5 % Accuracy</div>
+                <p class="text-xs text-rose-900 leading-relaxed">
+                  <strong>Fraude méthodologique / Illusion d'apprentissage :</strong> Les 1025 lignes du dataset Kaggle contiennent plus de 700 clones des 303 patients de Cleveland. Le modèle mémorise au lieu de généraliser.
+                </p>
+              </div>
+
+              <div class="bg-clinipurple-50/70 p-5 rounded-2xl border border-clinipurple-200 space-y-2">
+                <span class="text-xs font-bold text-clinipurple-700 uppercase tracking-wider block">2. Rigueur Clinirisk Dédupliquée (303 uniques)</span>
+                <div class="text-3xl font-black text-clinipurple-800">~ 84.2 % Accuracy (92.3 % Rappel)</div>
+                <p class="text-xs text-clinipurple-900 leading-relaxed">
+                  <strong>Vérité clinique &amp; Robustesse :</strong> Déduplication stricte éliminant les doublons. Seuil optimisé pour garantir au moins 90 % de sensibilité clinique (aucun faux négatif critique).
+                </p>
+              </div>
+            </div>
+
+            <!-- Registre d'audit médico-légal -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Registre d'Audit Médico-Légal (Loi 2004-63 / INPDP)</h3>
+                <button onclick="loadAuditLogs()" class="text-xs text-clinipurple-700 hover:underline font-semibold">
+                  <i class="fa-solid fa-arrows-rotate mr-1"></i> Actualiser
+                </button>
+              </div>
+              <div class="overflow-x-auto max-h-80">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-400 font-bold uppercase sticky top-0">
+                    <tr>
+                      <th class="px-4 py-2">Heure</th>
+                      <th class="px-4 py-2">Médecin</th>
+                      <th class="px-4 py-2">Action</th>
+                      <th class="px-4 py-2">Dossier</th>
+                      <th class="px-4 py-2">Détails</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-logs-table-body" class="divide-y divide-slate-100">
+                    <!-- Rempli en JS -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+    </main>
+  </div>
+
+  <!-- Scripts JavaScript de l'Application -->
+  <script src="/static/app.js"></script>
+</body>
+</html>
